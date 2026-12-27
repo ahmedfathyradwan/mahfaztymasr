@@ -32,8 +32,8 @@ interface NavItem {
 const SHOP_NAV: NavItem[] = [
   { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard },
   { href: "/wallets", label: "المحافظ الإلكترونية", icon: Wallet },
-  { href: "/transactions", label: "العمليات اليومية", icon: ArrowLeftRight },
   { href: "/cash", label: "إدارة الكاش", icon: Banknote },
+  { href: "/transactions", label: "العمليات اليومية", icon: ArrowLeftRight },
   { href: "/expenses", label: "المصروفات والأرباح", icon: Receipt },
   { href: "/reports", label: "التقارير المالية", icon: BarChart3 },
   { href: "/settings", label: "الإعدادات", icon: Settings },

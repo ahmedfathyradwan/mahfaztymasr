@@ -81,17 +81,78 @@ export async function POST(request: Request) {
     await connectDB();
     const shopObjId = new mongoose.Types.ObjectId(session.shopId);
     const userObjId = new mongoose.Types.ObjectId(session.userId);
-    const amountPiastres = toPiastres(parsed.amountEgp);
-    const signedDelta = parsed.direction === "in" ? amountPiastres : -amountPiastres;
     const entryDate = parsed.entryDate ? new Date(parsed.entryDate) : new Date();
     const dateKey = getDateKey(entryDate);
+
+    // Direct balance override mode: user only edits the current cash balance
+    if (typeof parsed.setBalanceEgp === "number") {
+      const targetPiastres = toPiastres(parsed.setBalanceEgp);
+      const result = await withOptionalTransaction(async (dbSession) => {
+        const shop = await Shop.findById(
+          shopObjId,
+          "currentCashPiastres",
+          dbSession ? { session: dbSession } : {}
+        );
+        const currentPiastres = shop?.currentCashPiastres ?? 0;
+        const signedDelta = targetPiastres - currentPiastres;
+
+        if (signedDelta === 0) {
+          return { entry: null, balanceAfterPiastres: currentPiastres };
+        }
+
+        const direction = signedDelta > 0 ? "in" : "out";
+        const absDelta = Math.abs(signedDelta);
+
+        const { entry, balanceAfterPiastres } = await recordCashLedgerEntry({
+          shopId: shopObjId,
+          entryType: direction === "in" ? "adjustment_in" : "adjustment_out",
+          amountPiastres: signedDelta,
+          notes: "تعديل رصيد الكاش يدوياً",
+          entryDate,
+          createdBy: userObjId,
+          createdByName: session.name,
+          session: dbSession,
+        });
+
+        await upsertDailySummaryDelta({
+          shopId: shopObjId,
+          dateKey,
+          cashInDelta: direction === "in" ? absDelta : 0,
+          cashOutDelta: direction === "out" ? absDelta : 0,
+          expectedCashAfter: balanceAfterPiastres,
+          session: dbSession,
+        });
+
+        await logAudit({
+          shopId: session.shopId,
+          userId: session.userId,
+          userName: session.name,
+          userRole: session.role,
+          action: "cash.set_balance",
+          entityType: "CashLedger",
+          entityId: String(entry._id),
+          details: { previousPiastres: currentPiastres, newPiastres: targetPiastres },
+          ipAddress: getClientIp(request),
+          session: dbSession,
+        });
+
+        return { entry, balanceAfterPiastres };
+      });
+
+      return NextResponse.json(result, { status: 201 });
+    }
+
+    const direction = parsed.direction ?? "in";
+    const amountPiastres = toPiastres(parsed.amountEgp ?? 0);
+    const signedDelta = direction === "in" ? amountPiastres : -amountPiastres;
+    const notes = parsed.notes?.trim() || "تعديل رصيد الكاش";
 
     const result = await withOptionalTransaction(async (dbSession) => {
       const { entry, balanceAfterPiastres } = await recordCashLedgerEntry({
         shopId: shopObjId,
-        entryType: parsed.direction === "in" ? "adjustment_in" : "adjustment_out",
+        entryType: direction === "in" ? "adjustment_in" : "adjustment_out",
         amountPiastres: signedDelta,
-        notes: parsed.notes,
+        notes,
         entryDate,
         createdBy: userObjId,
         createdByName: session.name,
@@ -101,8 +162,8 @@ export async function POST(request: Request) {
       await upsertDailySummaryDelta({
         shopId: shopObjId,
         dateKey,
-        cashInDelta: parsed.direction === "in" ? amountPiastres : 0,
-        cashOutDelta: parsed.direction === "out" ? amountPiastres : 0,
+        cashInDelta: direction === "in" ? amountPiastres : 0,
+        cashOutDelta: direction === "out" ? amountPiastres : 0,
         expectedCashAfter: balanceAfterPiastres,
         session: dbSession,
       });
@@ -112,10 +173,10 @@ export async function POST(request: Request) {
         userId: session.userId,
         userName: session.name,
         userRole: session.role,
-        action: `cash.adjustment_${parsed.direction}`,
+        action: `cash.adjustment_${direction}`,
         entityType: "CashLedger",
         entityId: String(entry._id),
-        details: { amountPiastres, notes: parsed.notes, balanceAfterPiastres },
+        details: { amountPiastres, notes, balanceAfterPiastres },
         ipAddress: getClientIp(request),
         session: dbSession,
       });

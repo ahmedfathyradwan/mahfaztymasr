@@ -105,9 +105,10 @@ export const reverseTransactionSchema = z.object({
 });
 
 export const cashAdjustmentSchema = z.object({
-  direction: z.enum(["in", "out"]),
-  amountEgp: z.coerce.number().positive("المبلغ يجب أن يكون أكبر من صفر"),
-  notes: z.string().trim().min(3, "الملاحظات إلزامية لتعديل الرصيد النقدي").max(400),
+  setBalanceEgp: z.coerce.number().min(0, "الرصيد لا يمكن أن يكون سالباً").optional(),
+  direction: z.enum(["in", "out"]).optional(),
+  amountEgp: z.coerce.number().positive("المبلغ يجب أن يكون أكبر من صفر").optional(),
+  notes: z.string().trim().max(400).optional(),
   entryDate: z.string().optional(),
 });
 

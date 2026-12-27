@@ -18,7 +18,6 @@ import {
   Input,
   Label,
   Modal,
-  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { formatEGP } from "@/lib/money";
@@ -75,11 +74,7 @@ export default function CashPage() {
   const [closeOpen, setCloseOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
-  const [adjustForm, setAdjustForm] = React.useState({
-    direction: "in" as "in" | "out",
-    amountEgp: "",
-    notes: "",
-  });
+  const [cashBalanceInput, setCashBalanceInput] = React.useState("");
 
   const [closeForm, setCloseForm] = React.useState({
     actualCashEgp: "",
@@ -111,25 +106,27 @@ export default function CashPage() {
 
   async function handleAdjust(e: React.FormEvent) {
     e.preventDefault();
+    const numeric = Number(cashBalanceInput);
+    if (!Number.isFinite(numeric) || numeric < 0 || cashBalanceInput === "") {
+      toast.error("يرجى إدخال رصيد صحيح");
+      return;
+    }
     try {
       setSaving(true);
       const res = await fetch("/api/cash", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          direction: adjustForm.direction,
-          amountEgp: Number(adjustForm.amountEgp),
-          notes: adjustForm.notes,
+          setBalanceEgp: numeric,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "تعذر تسجيل التعديل");
+        toast.error(data.error || "تعذر تعديل الرصيد");
         return;
       }
-      toast.success("تم تسجيل حركة الكاش بنجاح");
+      toast.success("تم تحديث رصيد الكاش بنجاح");
       setAdjustOpen(false);
-      setAdjustForm({ direction: "in", amountEgp: "", notes: "" });
       loadData();
     } catch {
       toast.error("حدث خطأ في الاتصال");
@@ -189,7 +186,13 @@ export default function CashPage() {
             onChange={(e) => setDateKey(e.target.value)}
             className="w-40"
           />
-          <Button variant="outline" onClick={() => setAdjustOpen(true)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setCashBalanceInput(String(summary.expectedCashPiastres / 100));
+              setAdjustOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" />
             تعديل رصيد الكاش
           </Button>
@@ -372,56 +375,29 @@ export default function CashPage() {
         </Card>
       )}
 
-      {/* Cash Adjustment Modal */}
+      {/* Cash Balance Edit Modal (single input only) */}
       <Modal
         open={adjustOpen}
         onClose={() => setAdjustOpen(false)}
-        title="تعديل الرصيد النقدي (يدوي)"
-        description="يجب إدخال سبب واضح لكل تعديل نقدي لحفظ النزاهة المالية"
-        maxWidth="max-w-md"
+        title="تعديل رصيد الكاش"
+        maxWidth="max-w-sm"
       >
         <form onSubmit={handleAdjust} className="space-y-4">
           <div>
-            <Label>نوع الحركة</Label>
-            <Select
-              value={adjustForm.direction}
-              onChange={(e) =>
-                setAdjustForm({
-                  ...adjustForm,
-                  direction: e.target.value as "in" | "out",
-                })
-              }
-            >
-              <option value="in">إيداع / زيادة في الكاش</option>
-              <option value="out">سحب / نقص من الكاش</option>
-            </Select>
-          </div>
-          <div>
-            <Label>المبلغ (ج.م)</Label>
+            <Label htmlFor="cash-balance-input">الرصيد الحالي (ج.م)</Label>
             <Input
+              id="cash-balance-input"
               type="number"
               step="0.01"
-              min="0.01"
+              min="0"
               required
-              value={adjustForm.amountEgp}
-              onChange={(e) =>
-                setAdjustForm({ ...adjustForm, amountEgp: e.target.value })
-              }
+              autoFocus
+              className="tabular-nums font-bold text-lg h-12"
+              value={cashBalanceInput}
+              onChange={(e) => setCashBalanceInput(e.target.value)}
             />
           </div>
-          <div>
-            <Label>الملاحظات / السبب (إلزامي)</Label>
-            <Textarea
-              required
-              minLength={3}
-              placeholder="مثال: تمويل إضافي للدرج من صاحب المحل..."
-              value={adjustForm.notes}
-              onChange={(e) =>
-                setAdjustForm({ ...adjustForm, notes: e.target.value })
-              }
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
             <Button
               type="button"
               variant="outline"
@@ -431,7 +407,7 @@ export default function CashPage() {
             </Button>
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              تسجيل الحركة
+              حفظ
             </Button>
           </div>
         </form>
