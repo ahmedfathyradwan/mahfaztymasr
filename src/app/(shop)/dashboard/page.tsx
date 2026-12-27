@@ -146,6 +146,12 @@ export default function DashboardPage() {
       : data?.charts.monthly ?? [];
 
   const summaryCards = [
+        {
+      label: "إجمالي رأس مال المحل",
+      value: formatEGP(s?.totalLiquidityPiastres ?? 0),
+      icon: Layers,
+      color: "text-violet-500 bg-violet-500/10",
+    },
     {
       label: "إجمالي أرصدة المحافظ",
       value: formatEGP(s?.totalWalletBalancePiastres ?? 0),
@@ -157,12 +163,6 @@ export default function DashboardPage() {
       value: formatEGP(s?.totalCashPiastres ?? 0),
       icon: Banknote,
       color: "text-emerald-500 bg-emerald-500/10",
-    },
-    {
-      label: "إجمالي رأس مال المحل",
-      value: formatEGP(s?.totalLiquidityPiastres ?? 0),
-      icon: Layers,
-      color: "text-violet-500 bg-violet-500/10",
     },
     {
       label: "عدد عمليات اليوم",
