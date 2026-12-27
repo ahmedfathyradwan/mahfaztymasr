@@ -124,19 +124,18 @@ export async function DELETE(
       const opts = session ? { session } : {};
       const filter = { shopId: shop._id };
 
-      await Promise.all([
-        Transaction.deleteMany(filter, opts),
-        CashLedger.deleteMany(filter, opts),
-        DailySummary.deleteMany(filter, opts),
-        Expense.deleteMany(filter, opts),
-        CommissionRule.deleteMany(filter, opts),
-        WalletCycle.deleteMany(filter, opts),
-        Wallet.deleteMany(filter, opts),
-        WalletProvider.deleteMany(filter, opts),
-        Subscription.deleteMany(filter, opts),
-        User.deleteMany({ shopId: shop._id, role: { $ne: "super_admin" } }, opts),
-        AuditLog.deleteMany(filter, opts),
-      ]);
+      // MongoDB sessions do not allow concurrent operations via Promise.all inside a transaction
+      await Transaction.deleteMany(filter, opts);
+      await CashLedger.deleteMany(filter, opts);
+      await DailySummary.deleteMany(filter, opts);
+      await Expense.deleteMany(filter, opts);
+      await CommissionRule.deleteMany(filter, opts);
+      await WalletCycle.deleteMany(filter, opts);
+      await Wallet.deleteMany(filter, opts);
+      await WalletProvider.deleteMany(filter, opts);
+      await Subscription.deleteMany(filter, opts);
+      await User.deleteMany({ shopId: shop._id, role: { $ne: "super_admin" } }, opts);
+      await AuditLog.deleteMany(filter, opts);
 
       await Shop.deleteOne({ _id: shop._id }, opts);
 
