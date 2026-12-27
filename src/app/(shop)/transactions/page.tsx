@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Loader2,
-  Plus,
   RotateCcw,
   Search,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { WalletIcon } from "@/components/wallet-badge";
 import {
   TransactionModal,
   type SelectableWallet,
+  type SendReceiveMode,
 } from "@/components/transaction-modal";
 import {
   SELECTABLE_TRANSACTION_TYPES,
@@ -68,6 +70,7 @@ export default function TransactionsPage() {
   const [fromDate, setFromDate] = React.useState("");
   const [toDate, setToDate] = React.useState("");
   const [addOpen, setAddOpen] = React.useState(false);
+  const [addMode, setAddMode] = React.useState<SendReceiveMode>("send");
   const [reverseTarget, setReverseTarget] = React.useState<TxItem | null>(null);
   const [reverseReason, setReverseReason] = React.useState("");
   const [reversing, setReversing] = React.useState(false);
@@ -144,10 +147,30 @@ export default function TransactionsPage() {
             سجل كامل غير قابل للحذف مع إمكانية التصحيح عبر العمليات العكسية
           </p>
         </div>
-        <Button size="lg" onClick={() => setAddOpen(true)}>
-          <Plus className="h-4 w-4" />
-          إضافة عملية جديدة
-        </Button>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto">
+          <Button
+            size="lg"
+            onClick={() => {
+              setAddMode("send");
+              setAddOpen(true);
+            }}
+            className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto"
+          >
+            <ArrowUpRight className="h-4 w-4" />
+            إرسال
+          </Button>
+          <Button
+            size="lg"
+            onClick={() => {
+              setAddMode("receive");
+              setAddOpen(true);
+            }}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white w-full sm:w-auto"
+          >
+            <ArrowDownLeft className="h-4 w-4" />
+            إستلام
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -353,6 +376,7 @@ export default function TransactionsPage() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         wallets={wallets}
+        defaultType={addMode}
         onSuccess={loadData}
       />
 

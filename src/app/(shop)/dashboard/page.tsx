@@ -28,7 +28,7 @@ import {
 import { toast } from "sonner";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { WalletIcon } from "@/components/wallet-badge";
-import { TransactionModal } from "@/components/transaction-modal";
+import { TransactionModal, type SendReceiveMode } from "@/components/transaction-modal";
 import { formatEGP, formatNumber } from "@/lib/money";
 import { formatArabicDateTime } from "@/lib/utils";
 import { TRANSACTION_TYPE_LABELS, type TransactionType } from "@/lib/constants";
@@ -96,8 +96,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [chartTab, setChartTab] = React.useState<"daily" | "weekly" | "monthly">("daily");
   const [txModalOpen, setTxModalOpen] = React.useState(false);
-  const [txDefaultType, setTxDefaultType] =
-    React.useState<Exclude<TransactionType, "reversal">>("cash_withdrawal");
+  const [txDefaultType, setTxDefaultType] = React.useState<SendReceiveMode>("send");
 
   const loadDashboard = React.useCallback(async () => {
     try {
@@ -126,7 +125,7 @@ export default function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  function openQuickTx(t: Exclude<TransactionType, "reversal">) {
+  function openQuickTx(t: SendReceiveMode) {
     setTxDefaultType(t);
     setTxModalOpen(true);
   }
@@ -208,18 +207,22 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => openQuickTx("cash_withdrawal")}>
-            <Plus className="h-4 w-4" />
-            إضافة عملية جديدة
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <Button
+            size="lg"
+            onClick={() => openQuickTx("send")}
+            className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto sm:min-w-[140px]"
+          >
+            <ArrowUpRight className="h-5 w-5" />
+            إرسال
           </Button>
-          <Button variant="outline" onClick={() => openQuickTx("cash_deposit")}>
-            <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
-            إيداع
-          </Button>
-          <Button variant="outline" onClick={() => openQuickTx("wallet_transfer")}>
-            <ArrowUpRight className="h-4 w-4 text-orange-500" />
-            تحويل
+          <Button
+            size="lg"
+            onClick={() => openQuickTx("receive")}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white w-full sm:w-auto sm:min-w-[140px]"
+          >
+            <ArrowDownLeft className="h-5 w-5" />
+            إستلام
           </Button>
         </div>
       </div>

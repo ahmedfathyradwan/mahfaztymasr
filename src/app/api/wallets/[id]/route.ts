@@ -103,3 +103,41 @@ export async function PATCH(
     return handleApiError(error);
   }
 }
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireShopSession();
+    const { id } = await context.params;
+    await connectDB();
+
+    const shopObjId = new mongoose.Types.ObjectId(session.shopId);
+    const wallet = await Wallet.findOne({ _id: id, shopId: shopObjId });
+    if (!wallet) throw new AppError("المحفظة غير موجودة", 404);
+
+    await WalletCycle.deleteMany({ walletId: wallet._id, shopId: shopObjId });
+    await Wallet.deleteOne({ _id: wallet._id, shopId: shopObjId });
+
+    await logAudit({
+      shopId: session.shopId,
+      userId: session.userId,
+      userName: session.name,
+      userRole: session.role,
+      action: "wallet.delete",
+      entityType: "Wallet",
+      entityId: String(wallet._id),
+      details: {
+        displayName: wallet.displayName,
+        providerCode: wallet.providerCode,
+        balanceAtDeletePiastres: wallet.currentBalancePiastres,
+      },
+      ipAddress: getClientIp(request),
+    });
+
+    return NextResponse.json({ success: true, message: "تم حذف المحفظة بنجاح" });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

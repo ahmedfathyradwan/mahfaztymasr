@@ -32,6 +32,7 @@ export interface FinancialImpact {
 export function computeTransactionImpact(params: {
   type: Exclude<TransactionType, "reversal">;
   amountPiastres: number;
+  cashAmountPiastres?: number;
   commissionPiastres: number;
   transactionCostPiastres: number;
 }): FinancialImpact {
@@ -44,6 +45,35 @@ export function computeTransactionImpact(params: {
   }
   if (commission < 0 || cost < 0) {
     throw new Error("العمولة والتكلفة لا يمكن أن تكون سالبة");
+  }
+
+  // Direct Send/Receive workflow based on exact wallet vs cash amounts
+  if (params.type === "send") {
+    const cashReceived = Math.round(params.cashAmountPiastres ?? amount + commission);
+    if (cashReceived < 0) {
+      throw new Error("المبلغ المدفوع من العميل غير صالح");
+    }
+    const profit = cashReceived - amount;
+    return {
+      walletDeltaPiastres: -amount,
+      destinationWalletDeltaPiastres: 0,
+      cashDeltaPiastres: cashReceived,
+      netProfitPiastres: profit,
+    };
+  }
+
+  if (params.type === "receive") {
+    const cashPaid = Math.round(params.cashAmountPiastres ?? amount - commission);
+    if (cashPaid < 0) {
+      throw new Error("المبلغ المسلم للعميل غير صالح");
+    }
+    const profit = amount - cashPaid;
+    return {
+      walletDeltaPiastres: amount,
+      destinationWalletDeltaPiastres: 0,
+      cashDeltaPiastres: -cashPaid,
+      netProfitPiastres: profit,
+    };
   }
 
   const netProfitPiastres = commission - cost;
@@ -121,8 +151,10 @@ export function getLimitBucket(
   type: TransactionType
 ): "withdraw" | "deposit" | "transfer" | "other" {
   switch (type) {
+    case "send":
     case "cash_withdrawal":
       return "withdraw";
+    case "receive":
     case "cash_deposit":
       return "deposit";
     case "wallet_transfer":

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Edit3, Loader2, Palette, Plus, Power, Wallet } from "lucide-react";
+import { Edit3, Loader2, Palette, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge,
@@ -55,6 +55,8 @@ export default function WalletsPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [providerOpen, setProviderOpen] = React.useState(false);
   const [editWallet, setEditWallet] = React.useState<WalletItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<WalletItem | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
   const [form, setForm] = React.useState({
@@ -211,22 +213,25 @@ export default function WalletsPage() {
     }
   }
 
-  async function toggleWalletStatus(w: WalletItem) {
-    const next = w.status === "active" ? "inactive" : "active";
+  async function handleDeleteWallet() {
+    if (!deleteTarget) return;
     try {
-      const res = await fetch(`/api/wallets/${w._id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
+      setDeleting(true);
+      const res = await fetch(`/api/wallets/${deleteTarget._id}`, {
+        method: "DELETE",
       });
+      const data = await res.json();
       if (!res.ok) {
-        toast.error("تعذر تغيير حالة المحفظة");
+        toast.error(data.error || "تعذر حذف المحفظة");
         return;
       }
-      toast.success(next === "active" ? "تم تفعيل المحفظة" : "تم تعطيل المحفظة");
+      toast.success("تم حذف المحفظة بنجاح");
+      setDeleteTarget(null);
       loadData();
     } catch {
       toast.error("حدث خطأ في الاتصال");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -346,18 +351,18 @@ export default function WalletsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
                     <Button size="sm" variant="outline" onClick={() => openEdit(w)}>
                       <Edit3 className="h-3.5 w-3.5" />
                       تعديل
                     </Button>
                     <Button
                       size="sm"
-                      variant={w.status === "active" ? "destructive" : "success"}
-                      onClick={() => toggleWalletStatus(w)}
+                      variant="destructive"
+                      onClick={() => setDeleteTarget(w)}
                     >
-                      <Power className="h-3.5 w-3.5" />
-                      {w.status === "active" ? "تعطيل" : "تفعيل"}
+                      <Trash2 className="h-3.5 w-3.5" />
+                      حذف المحفظة
                     </Button>
                   </div>
                 </div>
@@ -600,6 +605,44 @@ export default function WalletsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+      {/* Delete Wallet Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="تأكيد حذف المحفظة"
+        description="هل أنت متأكد من حذف هذه المحفظة؟ لا يمكن التراجع عن هذه الخطوة."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-3 text-xs space-y-1">
+            <p className="font-bold text-red-600 dark:text-red-400">
+              {deleteTarget?.displayName}
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              الرصيد الحالي:{" "}
+              {deleteTarget ? formatEGP(deleteTarget.currentBalancePiastres) : ""}
+            </p>
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleDeleteWallet}
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              حذف نهائي
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

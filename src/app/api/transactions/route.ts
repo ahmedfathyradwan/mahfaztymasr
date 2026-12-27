@@ -98,6 +98,10 @@ export async function POST(request: Request) {
       walletId: parsed.walletId,
       destinationWalletId: parsed.destinationWalletId,
       amountPiastres: toPiastres(parsed.amountEgp),
+      cashAmountPiastres:
+        typeof parsed.cashAmountEgp === "number"
+          ? toPiastres(parsed.cashAmountEgp)
+          : undefined,
       commissionPiastres:
         typeof parsed.commissionEgp === "number"
           ? toPiastres(parsed.commissionEgp)

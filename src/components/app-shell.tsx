@@ -36,7 +36,7 @@ const SHOP_NAV: NavItem[] = [
   { href: "/cash", label: "إدارة الكاش", icon: Banknote },
   { href: "/expenses", label: "المصروفات والأرباح", icon: Receipt },
   { href: "/reports", label: "التقارير المالية", icon: BarChart3 },
-  { href: "/settings", label: "الإعدادات والعمولات", icon: Settings },
+  { href: "/settings", label: "الإعدادات", icon: Settings },
 ];
 
 const ADMIN_NAV: NavItem[] = [
@@ -198,7 +198,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-x-hidden">
           {children}
         </main>
       </div>

@@ -156,6 +156,7 @@ export async function createFinancialTransaction(params: {
   walletId: string;
   destinationWalletId?: string;
   amountPiastres: number;
+  cashAmountPiastres?: number;
   commissionPiastres?: number;
   commissionSource: "auto" | "manual";
   transactionCostPiastres?: number;
@@ -219,36 +220,55 @@ export async function createFinancialTransaction(params: {
       }
     }
 
-    // 4. Calculate commission from DB rules
-    const rules = await CommissionRule.find(
-      { shopId: shopObjId, isActive: true, transactionType: params.type },
-      null,
-      sessionOpts(session)
-    ).lean();
+    // 4. Calculate profit / commission
+    let calculatedCommissionPiastres = 0;
+    let finalCommissionPiastres = 0;
+    let finalCostPiastres = 0;
+    let matchedRule = false;
 
-    const calc = calculateCommissionFromRules(
-      rules,
-      sourceWallet.providerCode,
-      params.type,
-      params.amountPiastres
-    );
+    if (params.type === "send" || params.type === "receive") {
+      if (typeof params.cashAmountPiastres !== "number" || params.cashAmountPiastres < 0) {
+        throw new AppError("يرجى إدخال المبلغ النقدي بشكل صحيح", 400);
+      }
+      const rawDiff =
+        params.type === "send"
+          ? params.cashAmountPiastres - params.amountPiastres
+          : params.amountPiastres - params.cashAmountPiastres;
+      calculatedCommissionPiastres = rawDiff;
+      finalCommissionPiastres = rawDiff;
+      finalCostPiastres = 0;
+    } else {
+      const rules = await CommissionRule.find(
+        { shopId: shopObjId, isActive: true, transactionType: params.type },
+        null,
+        sessionOpts(session)
+      ).lean();
 
-    const calculatedCommissionPiastres = calc.commissionPiastres;
-    const finalCommissionPiastres =
-      params.commissionSource === "manual" && typeof params.commissionPiastres === "number"
-        ? Math.round(params.commissionPiastres)
-        : calculatedCommissionPiastres;
+      const calc = calculateCommissionFromRules(
+        rules,
+        sourceWallet.providerCode,
+        params.type,
+        params.amountPiastres
+      );
+      matchedRule = calc.matchedRule;
+      calculatedCommissionPiastres = calc.commissionPiastres;
+      finalCommissionPiastres =
+        params.commissionSource === "manual" && typeof params.commissionPiastres === "number"
+          ? Math.round(params.commissionPiastres)
+          : calculatedCommissionPiastres;
 
-    const finalCostPiastres =
-      typeof params.transactionCostPiastres === "number"
-        ? Math.round(params.transactionCostPiastres)
-        : calc.transactionCostPiastres;
+      finalCostPiastres =
+        typeof params.transactionCostPiastres === "number"
+          ? Math.round(params.transactionCostPiastres)
+          : calc.transactionCostPiastres;
+    }
 
     // 5. Compute financial impact centrally
     const impact = computeTransactionImpact({
       type: params.type,
       amountPiastres: params.amountPiastres,
-      commissionPiastres: finalCommissionPiastres,
+      cashAmountPiastres: params.cashAmountPiastres,
+      commissionPiastres: Math.max(0, finalCommissionPiastres),
       transactionCostPiastres: finalCostPiastres,
     });
 
@@ -344,7 +364,7 @@ export async function createFinancialTransaction(params: {
           amountPiastres: params.amountPiastres,
           commissionPiastres: finalCommissionPiastres,
           calculatedCommissionPiastres,
-          commissionSource: calc.matchedRule ? params.commissionSource : "manual",
+          commissionSource: matchedRule ? params.commissionSource : "manual",
           transactionCostPiastres: finalCostPiastres,
           netProfitPiastres: impact.netProfitPiastres,
           walletDeltaPiastres: impact.walletDeltaPiastres,
@@ -410,7 +430,7 @@ export async function createFinancialTransaction(params: {
         type: params.type,
         amountPiastres: params.amountPiastres,
         commissionPiastres: finalCommissionPiastres,
-        commissionSource: calc.matchedRule ? params.commissionSource : "manual",
+        commissionSource: matchedRule ? params.commissionSource : "manual",
         walletId: String(sourceWallet._id),
       },
       ipAddress: params.ipAddress,

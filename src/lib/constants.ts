@@ -7,6 +7,8 @@ export const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
 export type UserRole = "super_admin" | "shop_owner" | "employee";
 
 export type TransactionType =
+  | "send"
+  | "receive"
   | "cash_withdrawal"
   | "cash_deposit"
   | "wallet_transfer"
@@ -86,6 +88,8 @@ export const PROVIDER_COLOR_MAP: Record<
 );
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  send: "إرسال",
+  receive: "إستلام",
   cash_withdrawal: "سحب نقدي",
   cash_deposit: "إيداع نقدي",
   wallet_transfer: "تحويل محفظة",
@@ -97,21 +101,18 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
 };
 
 export const SELECTABLE_TRANSACTION_TYPES: Exclude<TransactionType, "reversal">[] = [
-  "cash_withdrawal",
-  "cash_deposit",
-  "wallet_transfer",
-  "wallet_to_wallet",
-  "mobile_recharge",
-  "bill_payment",
-  "other_service",
+  "send",
+  "receive",
 ];
 
 export const TRANSACTION_TYPE_DESCRIPTIONS: Record<
   Exclude<TransactionType, "reversal">,
   string
 > = {
+  send: "يُخصم المبلغ المحوّل من المحفظة، ويُضاف المبلغ المدفوع من العميل إلى الكاش",
+  receive: "يُضاف المبلغ الواصل إلى المحفظة، ويُخصم المبلغ المسلم للعميل من الكاش",
   cash_withdrawal: "ينقص رصيد المحفظة بمبلغ العملية، ويزيد الكاش بالمبلغ + العمولة",
-  cash_deposit: "يزيد رصيد المحفظة بمبلغ العملية، وينقص الكاش بالمبلغ (العمولة تُحصّل نقداً)",
+  cash_deposit: "يزيد رصيد المحفظة بمبلغ العملية، وينقص الكاش بالمبلغ",
   wallet_transfer: "ينقص رصيد المحفظة بمبلغ العملية، ويزيد الكاش بالمبلغ + العمولة",
   wallet_to_wallet: "ينقص رصيد المحفظة المرسلة ويزيد رصيد المحفظة المستقبلة دون تغيير الكاش",
   mobile_recharge: "ينقص رصيد المحفظة بمبلغ الشحن، ويزيد الكاش بالمبلغ + العمولة",
@@ -130,6 +131,8 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 };
 
 export const DEFAULT_LIMIT_COUNT_TYPES: TransactionType[] = [
+  "send",
+  "receive",
   "cash_withdrawal",
   "cash_deposit",
   "wallet_transfer",

@@ -129,6 +129,32 @@ assert.equal(getLimitBucket("cash_deposit"), "deposit");
 assert.equal(getLimitBucket("wallet_transfer"), "transfer");
 assert.equal(getLimitBucket("wallet_to_wallet"), "transfer");
 assert.equal(getLimitBucket("bill_payment"), "other");
+assert.equal(getLimitBucket("send"), "withdraw");
+assert.equal(getLimitBucket("receive"), "deposit");
 console.log("PASS: Monthly limit bucket routing");
+
+// 8. Send / Receive direct subtraction workflow
+const sendImpact = computeTransactionImpact({
+  type: "send",
+  amountPiastres: toPiastres(1000), // sent from wallet
+  cashAmountPiastres: toPiastres(1015), // customer paid cash
+  commissionPiastres: 0,
+  transactionCostPiastres: 0,
+});
+assert.equal(sendImpact.walletDeltaPiastres, -100000);
+assert.equal(sendImpact.cashDeltaPiastres, 101500);
+assert.equal(sendImpact.netProfitPiastres, 1500);
+
+const receiveImpact = computeTransactionImpact({
+  type: "receive",
+  amountPiastres: toPiastres(1000), // received on wallet
+  cashAmountPiastres: toPiastres(985), // paid cash to customer
+  commissionPiastres: 0,
+  transactionCostPiastres: 0,
+});
+assert.equal(receiveImpact.walletDeltaPiastres, 100000);
+assert.equal(receiveImpact.cashDeltaPiastres, -98500);
+assert.equal(receiveImpact.netProfitPiastres, 1500);
+console.log("PASS: Send/Receive direct profit subtraction");
 
 console.log("\nAll financial engine tests passed successfully!");

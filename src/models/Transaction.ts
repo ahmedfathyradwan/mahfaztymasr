@@ -37,6 +37,8 @@ const TransactionSchema = new Schema<ITransaction>(
     type: {
       type: String,
       enum: [
+        "send",
+        "receive",
         "cash_withdrawal",
         "cash_deposit",
         "wallet_transfer",

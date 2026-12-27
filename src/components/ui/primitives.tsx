@@ -166,34 +166,34 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-2 sm:p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         className={cn(
-          "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-2xl max-h-[92vh] overflow-y-auto",
+          "w-full rounded-t-2xl sm:rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] shadow-2xl max-h-[92vh] overflow-y-auto",
           maxWidth
         )}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-6 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">{title}</h2>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-4 sm:px-6 py-3.5 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">{title}</h2>
             {description && (
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
+              <p className="mt-0.5 text-[11px] sm:text-xs text-[var(--text-secondary)]">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
             aria-label="إغلاق"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );

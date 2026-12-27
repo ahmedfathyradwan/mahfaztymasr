@@ -2,31 +2,21 @@
 
 import * as React from "react";
 import {
-  AlertCircle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Loader2,
-  RotateCcw,
-  Sparkles,
-  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Badge,
   Button,
   Input,
   Label,
   Modal,
-  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { WalletIcon } from "@/components/wallet-badge";
-import {
-  SELECTABLE_TRANSACTION_TYPES,
-  TRANSACTION_TYPE_DESCRIPTIONS,
-  TRANSACTION_TYPE_LABELS,
-  type TransactionType,
-} from "@/lib/constants";
 import { formatEGP } from "@/lib/money";
 import { cn, generateIdempotencyKey } from "@/lib/utils";
 
@@ -41,25 +31,25 @@ export interface SelectableWallet {
   status: string;
 }
 
+export type SendReceiveMode = "send" | "receive";
+
 function WalletDropdown({
   label,
   wallets,
   selectedId,
   onSelect,
-  excludeId,
   placeholder = "اختر المحفظة",
 }: {
   label: string;
   wallets: SelectableWallet[];
   selectedId: string;
   onSelect: (id: string) => void;
-  excludeId?: string;
   placeholder?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const available = wallets.filter((w) => w.status === "active" && w._id !== excludeId);
+  const available = wallets.filter((w) => w.status === "active");
   const selected = available.find((w) => w._id === selectedId);
 
   React.useEffect(() => {
@@ -79,12 +69,12 @@ function WalletDropdown({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-main)] px-3 py-2.5 text-right transition-colors hover:border-blue-500/60 cursor-pointer",
+          "flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-main)] px-3 py-2.5 text-right transition-colors hover:border-blue-500/60 cursor-pointer",
           open && "ring-2 ring-blue-500/40 border-blue-500"
         )}
       >
         {selected ? (
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <WalletIcon
               providerCode={selected.providerCode}
               color={selected.color}
@@ -101,9 +91,9 @@ function WalletDropdown({
         ) : (
           <span className="text-sm text-[var(--text-secondary)]">{placeholder}</span>
         )}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {selected && (
-            <span className="text-xs font-bold tabular-nums text-[var(--text-primary)] bg-[var(--bg-card)] border border-[var(--border-color)] px-2 py-1 rounded-lg">
+            <span className="text-[11px] font-bold tabular-nums text-[var(--text-primary)] bg-[var(--bg-card)] border border-[var(--border-color)] px-2 py-1 rounded-lg">
               {formatEGP(selected.currentBalancePiastres)}
             </span>
           )}
@@ -117,10 +107,10 @@ function WalletDropdown({
       </button>
 
       {open && (
-        <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-1.5 shadow-xl">
+        <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-1.5 shadow-xl">
           {available.length === 0 ? (
             <div className="p-4 text-center text-xs text-[var(--text-secondary)]">
-              لا توجد محافظ نشطة متاحة
+              لا توجد محافظ متاحة — أضف محفظة أولاً
             </div>
           ) : (
             available.map((w) => {
@@ -134,13 +124,13 @@ function WalletDropdown({
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-right transition-colors cursor-pointer",
+                    "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right transition-colors cursor-pointer",
                     isSelected
                       ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
                       : "hover:bg-[var(--bg-muted)]"
                   )}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <WalletIcon
                       providerCode={w.providerCode}
                       color={w.color}
@@ -148,16 +138,16 @@ function WalletDropdown({
                       size="sm"
                     />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                      <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
                         {w.displayName}
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      <p className="text-[10px] sm:text-[11px] text-[var(--text-secondary)] truncate">
                         {w.providerNameAr}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[11px] font-bold tabular-nums text-[var(--text-primary)]">
                       {formatEGP(w.currentBalancePiastres)}
                     </span>
                     {isSelected && <Check className="h-4 w-4 text-blue-500" />}
@@ -176,107 +166,45 @@ export function TransactionModal({
   open,
   onClose,
   wallets,
-  defaultType = "cash_withdrawal",
+  defaultType = "send",
   onSuccess,
 }: {
   open: boolean;
   onClose: () => void;
   wallets: SelectableWallet[];
-  defaultType?: Exclude<TransactionType, "reversal">;
+  defaultType?: SendReceiveMode;
   onSuccess: () => void;
 }) {
-  const [type, setType] = React.useState<Exclude<TransactionType, "reversal">>(defaultType);
+  const [mode, setMode] = React.useState<SendReceiveMode>(defaultType);
   const [walletId, setWalletId] = React.useState("");
-  const [destinationWalletId, setDestinationWalletId] = React.useState("");
-  const [amountEgp, setAmountEgp] = React.useState("");
-  const [commissionEgp, setCommissionEgp] = React.useState("0");
-  const [commissionSource, setCommissionSource] = React.useState<"auto" | "manual">("auto");
-  const [autoCommissionInfo, setAutoCommissionInfo] = React.useState<{
-    matchedRule: boolean;
-    commissionEgp: number;
-    transactionCostEgp: number;
-  }>({ matchedRule: false, commissionEgp: 0, transactionCostEgp: 0 });
+  const [walletAmountEgp, setWalletAmountEgp] = React.useState("");
+  const [cashAmountEgp, setCashAmountEgp] = React.useState("");
   const [customerPhone, setCustomerPhone] = React.useState("");
-  const [referenceNumber, setReferenceNumber] = React.useState("");
   const [notes, setNotes] = React.useState("");
-  const [transactionDate, setTransactionDate] = React.useState(() =>
-    new Date().toISOString().slice(0, 16)
-  );
   const [idempotencyKey, setIdempotencyKey] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
-  const [loadingCalc, setLoadingCalc] = React.useState(false);
-
-  const selectedWallet = wallets.find((w) => w._id === walletId);
 
   React.useEffect(() => {
     if (open) {
-      setType(defaultType);
+      setMode(defaultType);
       setIdempotencyKey(generateIdempotencyKey());
-      setTransactionDate(new Date().toISOString().slice(0, 16));
-      setCommissionSource("auto");
-      setAmountEgp("");
-      setCommissionEgp("0");
+      setWalletAmountEgp("");
+      setCashAmountEgp("");
       setCustomerPhone("");
-      setReferenceNumber("");
       setNotes("");
-      setDestinationWalletId("");
       const firstActive = wallets.find((w) => w.status === "active");
       setWalletId(firstActive?._id ?? "");
     }
   }, [open, defaultType, wallets]);
 
-  // Automatic commission calculation from server rules
-  React.useEffect(() => {
-    if (!open || !selectedWallet) return;
-    const numericAmount = Number(amountEgp);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setAutoCommissionInfo({ matchedRule: false, commissionEgp: 0, transactionCostEgp: 0 });
-      if (commissionSource === "auto") setCommissionEgp("0");
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        setLoadingCalc(true);
-        const res = await fetch(
-          `/api/commission-rules/preview?providerCode=${encodeURIComponent(
-            selectedWallet.providerCode
-          )}&type=${encodeURIComponent(type)}&amountEgp=${numericAmount}`,
-          { signal: controller.signal }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        setAutoCommissionInfo({
-          matchedRule: Boolean(data.matchedRule),
-          commissionEgp: Number(data.commissionEgp ?? 0),
-          transactionCostEgp: Number(data.transactionCostEgp ?? 0),
-        });
-        if (commissionSource === "auto") {
-          setCommissionEgp(String(data.commissionEgp ?? 0));
-        }
-      } catch {
-        // Ignore abort errors
-      } finally {
-        setLoadingCalc(false);
-      }
-    }, 200);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, selectedWallet, type, amountEgp, commissionSource]);
-
-  function handleCommissionChange(val: string) {
-    setCommissionEgp(val);
-    setCommissionSource("manual");
-  }
-
-  function resetToAutoCommission() {
-    setCommissionSource("auto");
-    setCommissionEgp(String(autoCommissionInfo.commissionEgp));
-  }
+  const walletAmt = Number(walletAmountEgp || 0);
+  const cashAmt = Number(cashAmountEgp || 0);
+  const hasBoth = walletAmountEgp !== "" && cashAmountEgp !== "" && walletAmt > 0 && cashAmt >= 0;
+  const profit = hasBoth
+    ? mode === "send"
+      ? cashAmt - walletAmt
+      : walletAmt - cashAmt
+    : 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -284,13 +212,12 @@ export function TransactionModal({
       toast.error("يرجى اختيار المحفظة أولاً");
       return;
     }
-    const amt = Number(amountEgp);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      toast.error("يرجى إدخال مبلغ صحيح أكبر من صفر");
+    if (!Number.isFinite(walletAmt) || walletAmt <= 0) {
+      toast.error("يرجى إدخال مبلغ المحفظة بشكل صحيح");
       return;
     }
-    if (type === "wallet_to_wallet" && !destinationWalletId) {
-      toast.error("يرجى اختيار المحفظة المستقبلة");
+    if (!Number.isFinite(cashAmt) || cashAmt < 0 || cashAmountEgp === "") {
+      toast.error("يرجى إدخال المبلغ النقدي بشكل صحيح");
       return;
     }
 
@@ -300,17 +227,14 @@ export function TransactionModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type,
+          type: mode,
           walletId,
-          destinationWalletId: type === "wallet_to_wallet" ? destinationWalletId : undefined,
-          amountEgp: amt,
-          commissionEgp: Number(commissionEgp || 0),
-          commissionSource,
-          transactionCostEgp: autoCommissionInfo.transactionCostEgp,
+          amountEgp: walletAmt,
+          cashAmountEgp: cashAmt,
+          commissionEgp: Math.max(0, profit),
+          commissionSource: "manual",
           customerPhone,
-          referenceNumber,
           notes,
-          transactionDate,
           idempotencyKey,
         }),
       });
@@ -323,7 +247,9 @@ export function TransactionModal({
       toast.success(
         data.deduplicated
           ? "تم تسجيل العملية مسبقاً (لم تُكرر)"
-          : "تم تسجيل العملية وتحديث الأرصدة بنجاح"
+          : mode === "send"
+          ? "تم تسجيل عملية الإرسال وتحديث الأرصدة والربح"
+          : "تم تسجيل عملية الإستلام وتحديث الأرصدة والربح"
       );
       onSuccess();
       onClose();
@@ -334,160 +260,145 @@ export function TransactionModal({
     }
   }
 
+  const isSend = mode === "send";
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="تسجيل عملية مالية جديدة"
-      description="اختر المحفظة ونوع العملية وسيتم حساب العمولة وتحديث الأرصدة تلقائياً"
-      maxWidth="max-w-2xl"
+      title={isSend ? "عملية إرسال" : "عملية إستلام"}
+      description={
+        isSend
+          ? "العميل يدفع لك نقدي وأنت تحوّل له من محفظتك"
+          : "العميل يحوّل لك على محفظتك وأنت تسلمه نقدي"
+      }
+      maxWidth="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Transaction Type */}
-        <div>
-          <Label htmlFor="tx-type">نوع العملية</Label>
-          <Select
-            id="tx-type"
-            value={type}
-            onChange={(e) => {
-              setType(e.target.value as Exclude<TransactionType, "reversal">);
-              setCommissionSource("auto");
-            }}
+        {/* Send / Receive Switcher */}
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-muted)] p-1">
+          <button
+            type="button"
+            onClick={() => setMode("send")}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-bold transition-all cursor-pointer",
+              isSend
+                ? "bg-orange-500 text-white shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            )}
           >
-            {SELECTABLE_TRANSACTION_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TRANSACTION_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </Select>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-blue-500" />
-            <span>{TRANSACTION_TYPE_DESCRIPTIONS[type]}</span>
-          </p>
+            <ArrowUpRight className="h-4 w-4" />
+            إرسال
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("receive")}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-bold transition-all cursor-pointer",
+              !isSend
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            <ArrowDownLeft className="h-4 w-4" />
+            إستلام
+          </button>
         </div>
 
-        {/* Source Wallet */}
+        {/* Wallet Dropdown */}
         <WalletDropdown
-          label={type === "wallet_to_wallet" ? "المحفظة المرسلة (المصدر)" : "المحفظة المستخدمة"}
+          label={isSend ? "المحفظة التي ستحوّل منها" : "المحفظة التي استلمت عليها"}
           wallets={wallets}
           selectedId={walletId}
-          onSelect={(id) => {
-            setWalletId(id);
-            if (id === destinationWalletId) setDestinationWalletId("");
-          }}
+          onSelect={setWalletId}
         />
 
-        {/* Destination Wallet (only for wallet_to_wallet) */}
-        {type === "wallet_to_wallet" && (
-          <WalletDropdown
-            label="المحفظة المستقبلة (الهدف)"
-            wallets={wallets}
-            selectedId={destinationWalletId}
-            onSelect={setDestinationWalletId}
-            excludeId={walletId}
-            placeholder="اختر المحفظة المستقبلة"
-          />
-        )}
-
-        {/* Amount & Commission */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Two Amounts */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <Label htmlFor="tx-amount">مبلغ العملية (ج.م)</Label>
+            <Label htmlFor="wallet-amount">
+              {isSend
+                ? "المبلغ المحوّل من المحفظة (ج.م)"
+                : "المبلغ الواصل على المحفظة (ج.م)"}
+            </Label>
             <Input
-              id="tx-amount"
+              id="wallet-amount"
               type="number"
               step="0.01"
               min="0.01"
               placeholder="مثال: 1000"
-              value={amountEgp}
-              onChange={(e) => setAmountEgp(e.target.value)}
-              className="tabular-nums font-semibold"
+              value={walletAmountEgp}
+              onChange={(e) => setWalletAmountEgp(e.target.value)}
+              className="tabular-nums font-bold text-base h-11"
               required
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <Label htmlFor="tx-commission" className="mb-0">
-                العمولة (ج.م)
-              </Label>
-              <div className="flex items-center gap-1.5">
-                {loadingCalc && (
-                  <Loader2 className="h-3 w-3 animate-spin text-[var(--text-secondary)]" />
+            <Label htmlFor="cash-amount">
+              {isSend
+                ? "المبلغ المدفوع من العميل (ج.م)"
+                : "المبلغ المسلّم للعميل نقدي (ج.م)"}
+            </Label>
+            <Input
+              id="cash-amount"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder={isSend ? "مثال: 1015" : "مثال: 985"}
+              value={cashAmountEgp}
+              onChange={(e) => setCashAmountEgp(e.target.value)}
+              className="tabular-nums font-bold text-base h-11"
+              required
+            />
+          </div>
+        </div>
+
+        {/* Live Profit & Balance Preview */}
+        {hasBoth && (
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-muted)] p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                صافي ربح العملية
+              </span>
+              <span
+                className={cn(
+                  "text-lg font-extrabold tabular-nums",
+                  profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"
                 )}
-                {commissionSource === "auto" && autoCommissionInfo.matchedRule ? (
-                  <Badge variant="success">
-                    <Sparkles className="h-3 w-3" />
-                    تلقائي
-                  </Badge>
-                ) : commissionSource === "manual" ? (
-                  <Badge variant="warning">
-                    <UserCheck className="h-3 w-3" />
-                    يدوي
-                  </Badge>
-                ) : (
-                  <Badge variant="muted">إدخال يدوي</Badge>
-                )}
+              >
+                {profit >= 0 ? "+" : ""}
+                {profit.toFixed(2)} ج.م
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-color)] pt-2 text-[11px] tabular-nums">
+              <div>
+                <p className="text-[var(--text-secondary)]">أثر المحفظة</p>
+                <p className={cn("font-bold", isSend ? "text-red-500" : "text-emerald-500")}>
+                  {isSend ? "-" : "+"}
+                  {walletAmt.toFixed(2)} ج.م
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--text-secondary)]">أثر الكاش بالمحل</p>
+                <p className={cn("font-bold", isSend ? "text-emerald-500" : "text-red-500")}>
+                  {isSend ? "+" : "-"}
+                  {cashAmt.toFixed(2)} ج.م
+                </p>
               </div>
             </div>
-            <div className="flex gap-1.5">
-              <Input
-                id="tx-commission"
-                type="number"
-                step="0.01"
-                min="0"
-                value={commissionEgp}
-                onChange={(e) => handleCommissionChange(e.target.value)}
-                className="tabular-nums font-semibold"
-              />
-              {commissionSource === "manual" && autoCommissionInfo.matchedRule && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={resetToAutoCommission}
-                  title="العودة إلى العمولة التلقائية"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
           </div>
-        </div>
+        )}
 
-        {/* Optional Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="tx-phone">رقم العميل (اختياري)</Label>
-            <Input
-              id="tx-phone"
-              type="text"
-              placeholder="01xxxxxxxxx"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              dir="ltr"
-            />
-          </div>
-          <div>
-            <Label htmlFor="tx-ref">الرقم المرجعي (اختياري)</Label>
-            <Input
-              id="tx-ref"
-              type="text"
-              placeholder="رقم مرجع العملية"
-              value={referenceNumber}
-              onChange={(e) => setReferenceNumber(e.target.value)}
-              dir="ltr"
-            />
-          </div>
-        </div>
-
+        {/* Optional Phone & Notes */}
         <div>
-          <Label htmlFor="tx-date">تاريخ ووقت العملية</Label>
+          <Label htmlFor="tx-phone">رقم العميل (اختياري)</Label>
           <Input
-            id="tx-date"
-            type="datetime-local"
-            value={transactionDate}
-            onChange={(e) => setTransactionDate(e.target.value)}
+            id="tx-phone"
+            type="text"
+            placeholder="01xxxxxxxxx"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
             dir="ltr"
           />
         </div>
@@ -496,48 +407,24 @@ export function TransactionModal({
           <Label htmlFor="tx-notes">ملاحظات (اختياري)</Label>
           <Textarea
             id="tx-notes"
-            placeholder="أي تفاصيل إضافية عن العملية..."
+            placeholder="أي تفاصيل إضافية..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
           />
         </div>
 
-        {/* Financial Preview */}
-        {Number(amountEgp) > 0 && (
-          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-muted)] p-3.5 text-xs space-y-1.5">
-            <p className="font-bold text-[var(--text-primary)]">ملخص الأثر المالي:</p>
-            <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
-              <div>
-                <p className="text-[var(--text-secondary)]">المبلغ</p>
-                <p className="font-bold">{Number(amountEgp).toFixed(2)} ج.م</p>
-              </div>
-              <div>
-                <p className="text-[var(--text-secondary)]">العمولة المحصّلة</p>
-                <p className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {Number(commissionEgp || 0).toFixed(2)} ج.م
-                </p>
-              </div>
-              <div>
-                <p className="text-[var(--text-secondary)]">صافي الربح</p>
-                <p className="font-bold text-blue-600 dark:text-blue-400">
-                  {(
-                    Number(commissionEgp || 0) - autoCommissionInfo.transactionCostEgp
-                  ).toFixed(2)}{" "}
-                  ج.م
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
           <Button type="button" variant="outline" onClick={onClose}>
             إلغاء
           </Button>
-          <Button type="submit" disabled={submitting}>
+          <Button
+            type="submit"
+            disabled={submitting}
+            className={isSend ? "bg-orange-500 hover:bg-orange-600" : "bg-emerald-600 hover:bg-emerald-700"}
+          >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            حفظ العملية المالية
+            {isSend ? "تأكيد الإرسال" : "تأكيد الإستلام"}
           </Button>
         </div>
       </form>
