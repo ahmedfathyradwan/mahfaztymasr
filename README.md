@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# محفظتي مصر (mahfaztymasr) — Multi-Tenant E-Wallet Management SaaS
 
-## Getting Started
+منصة SaaS متكاملة لإدارة المحافظ الإلكترونية (فودافون كاش، أورنج كاش، اتصالات كاش، إنستاباي، مع دعم إضافة مزودين مخصصين)، والأرصدة النقدية، والعمليات اليومية، والأرباح للمحلات في مصر.
 
-First, run the development server:
+## المميزات الأساسية
+
+- **واجهة عربية RTL احترافية** مع خط `Cairo` ودعم كامل للوضع الداكن والفاتح (`next-themes`).
+- **عزل كامل للبيانات (Multi-Tenant Isolation)** على مستوى الخادم عبر `shopId` المستخرج حصراً من جلسة المستخدم الموثقة.
+- **حسابات بصلاحيتين (بدون تسجيل عام):**
+  - **Super Admin (`/admin`):** إنشاء حسابات المحلات، إدارة الاشتراكات وتواريخ الانتهاء، تفعيل/إيقاف الحسابات، إعادة تعيين كلمات المرور، مراقبة الإحصائيات وسجل النشاطات.
+  - **Shop Owner (`/dashboard`):** إدارة المحافظ، تسجيل العمليات، إدارة الكاش، المصروفات، قواعد العمولات، والتقارير.
+- **دقة مالية عالية:**
+  - تخزين جميع المبالغ كأعداد صحيحة بالقروش (**Integer Piastres**: `1 EGP = 100 piastres`) لمنع أخطاء الفاصلة العائمة.
+  - منع حذف العمليات المالية نهائياً، والتصحيح فقط عبر **عمليات عكسية (Reversal Transactions)**.
+  - منع التكرار باستخدام **Idempotency Keys**.
+  - دعم **MongoDB ACID Transactions** تلقائياً على Replica Set / Atlas (مع Fallback آمن لبيئات التطوير المحلية).
+- **حساب العمولة تلقائياً** من قاعدة البيانات (ثابت / نسبة مئوية / شرائح) مع إمكانية التعديل اليدوي ووسم واضح (`تلقائي` / `يدوي`).
+- **تصدير التقارير** إلى Excel (`.xlsx`) والطباعة/حفظ PDF بدعم كامل للحروف العربية RTL عبر `window.print()` و `@media print`.
+
+## متطلبات التشغيل
+
+- Node.js 20+ (مُختبر على Node 24)
+- MongoDB (محلي أو MongoDB Atlas)
+
+## التثبيت والتشغيل
+
+1. الدخول لمجلد المشروع:
+
+```bash
+cd E:\programing\Projects\wallet-management-saas
+```
+
+2. نسخ ملف البيئة `.env.example` إلى `.env.local` وتعديل القيم:
+
+```bash
+copy .env.example .env.local
+```
+
+متغيرات البيئة المطلوبة:
+- `MONGODB_URI`: رابط اتصال MongoDB (يُنصح بـ MongoDB Atlas أو Replica Set لتفعيل المعاملات الذرية الكاملة).
+- `SESSION_SECRET`: مفتاح سري عشوائي طويل (32 حرفاً على الأقل).
+- `SEED_ADMIN_NAME`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`: بيانات حساب مدير النظام الأولي.
+- `SEED_DEMO_SHOP=true` (اختياري): إنشاء محل تجريبي للاختبار (`ahmed` / `Shop123456!`).
+
+3. إنشاء حساب مدير النظام ومزودي المحافظ الأساسيين:
+
+```bash
+npm run seed
+```
+
+4. تشغيل اختبارات المحرك المالي:
+
+```bash
+npm run test:financial
+```
+
+5. تشغيل خادم التطوير:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+افتح المتصفح على: `http://localhost:3000`
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## بناء نسخة الإنتاج
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+## قرارات معمارية
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **PDF Export:** استخدام `window.print()` مع أنماط `@media print` مخصصة لضمان عرض الخطوط العربية RTL والروابط النصية بدقة 100% دون مشاكل مكتبات PDF من جهة المتصفح.
+- **Sessions:** استخدام `jose` HS256 JWT داخل HttpOnly SameSite=Lax Cookies مع التحقق المستمر من حالة الحساب والمحل في MongoDB عند كل طلب.
+- **Password Hashing:** استخدام `bcryptjs` لتجنب مشاكل البناء الأصلي (Native Addons) على بيئات Windows.

@@ -1,0 +1,403 @@
+"use client";
+
+import * as React from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Search,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Label,
+  Modal,
+  Select,
+  Textarea,
+} from "@/components/ui/primitives";
+import { WalletIcon } from "@/components/wallet-badge";
+import {
+  TransactionModal,
+  type SelectableWallet,
+} from "@/components/transaction-modal";
+import {
+  SELECTABLE_TRANSACTION_TYPES,
+  TRANSACTION_TYPE_LABELS,
+  type TransactionType,
+} from "@/lib/constants";
+import { formatEGP } from "@/lib/money";
+import { formatArabicDateTime } from "@/lib/utils";
+
+interface TxItem {
+  _id: string;
+  type: TransactionType;
+  amountPiastres: number;
+  commissionPiastres: number;
+  commissionSource: "auto" | "manual";
+  netProfitPiastres: number;
+  customerPhone: string;
+  referenceNumber: string;
+  notes: string;
+  transactionDate: string;
+  status: "completed" | "reversed";
+  createdByName: string;
+  walletId?: {
+    _id: string;
+    displayName: string;
+    providerNameAr: string;
+    providerCode: string;
+    color: string;
+  };
+  destinationWalletId?: { displayName: string; providerNameAr: string } | null;
+}
+
+export default function TransactionsPage() {
+  const [transactions, setTransactions] = React.useState<TxItem[]>([]);
+  const [wallets, setWallets] = React.useState<SelectableWallet[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [page, setPage] = React.useState(1);
+  const [totalPages, setTotalPages] = React.useState(1);
+  const [search, setSearch] = React.useState("");
+  const [walletFilter, setWalletFilter] = React.useState("");
+  const [typeFilter, setTypeFilter] = React.useState("");
+  const [fromDate, setFromDate] = React.useState("");
+  const [toDate, setToDate] = React.useState("");
+  const [addOpen, setAddOpen] = React.useState(false);
+  const [reverseTarget, setReverseTarget] = React.useState<TxItem | null>(null);
+  const [reverseReason, setReverseReason] = React.useState("");
+  const [reversing, setReversing] = React.useState(false);
+
+  const loadData = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({ page: String(page), limit: "15" });
+      if (search.trim()) params.set("search", search.trim());
+      if (walletFilter) params.set("walletId", walletFilter);
+      if (typeFilter) params.set("type", typeFilter);
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
+
+      const [txRes, wRes] = await Promise.all([
+        fetch(`/api/transactions?${params.toString()}`),
+        fetch("/api/wallets"),
+      ]);
+      const txData = await txRes.json();
+      const wData = await wRes.json();
+      if (txRes.ok) {
+        setTransactions(txData.transactions || []);
+        setTotalPages(txData.pagination?.totalPages ?? 1);
+      }
+      if (wRes.ok) {
+        setWallets(wData.wallets || []);
+      }
+    } catch {
+      toast.error("حدث خطأ أثناء تحميل العمليات");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, walletFilter, typeFilter, fromDate, toDate]);
+
+  React.useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  async function handleReverse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reverseTarget || reverseReason.trim().length < 3) {
+      toast.error("يرجى كتابة سبب العكس (3 أحرف على الأقل)");
+      return;
+    }
+    try {
+      setReversing(true);
+      const res = await fetch(`/api/transactions/${reverseTarget._id}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reverseReason.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "تعذر عكس العملية");
+        return;
+      }
+      toast.success("تم تسجيل العملية العكسية وتصحيح الأرصدة");
+      setReverseTarget(null);
+      setReverseReason("");
+      loadData();
+    } catch {
+      toast.error("حدث خطأ في الاتصال");
+    } finally {
+      setReversing(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">العمليات المالية اليومية</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            سجل كامل غير قابل للحذف مع إمكانية التصحيح عبر العمليات العكسية
+          </p>
+        </div>
+        <Button size="lg" onClick={() => setAddOpen(true)}>
+          <Plus className="h-4 w-4" />
+          إضافة عملية جديدة
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="relative">
+          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+          <Input
+            placeholder="بحث برقم العميل أو المرجع..."
+            value={search}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
+            className="pr-9"
+          />
+        </div>
+        <Select
+          value={walletFilter}
+          onChange={(e) => {
+            setPage(1);
+            setWalletFilter(e.target.value);
+          }}
+        >
+          <option value="">كل المحافظ</option>
+          {wallets.map((w) => (
+            <option key={w._id} value={w._id}>
+              {w.displayName}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={typeFilter}
+          onChange={(e) => {
+            setPage(1);
+            setTypeFilter(e.target.value);
+          }}
+        >
+          <option value="">كل الأنواع</option>
+          {SELECTABLE_TRANSACTION_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {TRANSACTION_TYPE_LABELS[t]}
+            </option>
+          ))}
+          <option value="reversal">{TRANSACTION_TYPE_LABELS.reversal}</option>
+        </Select>
+        <Input
+          type="date"
+          dir="ltr"
+          value={fromDate}
+          onChange={(e) => {
+            setPage(1);
+            setFromDate(e.target.value);
+          }}
+        />
+        <Input
+          type="date"
+          dir="ltr"
+          value={toDate}
+          onChange={(e) => {
+            setPage(1);
+            setToDate(e.target.value);
+          }}
+        />
+      </Card>
+
+      {/* Table */}
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-[var(--border-color)] bg-[var(--bg-muted)] text-xs text-[var(--text-secondary)]">
+                <th className="py-3 px-4 text-right font-semibold">المحفظة</th>
+                <th className="py-3 px-4 text-right font-semibold">النوع</th>
+                <th className="py-3 px-4 text-right font-semibold">المبلغ</th>
+                <th className="py-3 px-4 text-right font-semibold">العمولة</th>
+                <th className="py-3 px-4 text-right font-semibold">الهاتف / المرجع</th>
+                <th className="py-3 px-4 text-right font-semibold">التاريخ</th>
+                <th className="py-3 px-4 text-right font-semibold">الحالة</th>
+                <th className="py-3 px-4 text-right font-semibold">إجراء</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center">
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-500" />
+                  </td>
+                </tr>
+              ) : transactions.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="py-12 text-center text-sm text-[var(--text-secondary)]"
+                  >
+                    لا توجد عمليات مطابقة للبحث
+                  </td>
+                </tr>
+              ) : (
+                transactions.map((tx) => (
+                  <tr
+                    key={tx._id}
+                    className="border-b border-[var(--border-color)] last:border-0 hover:bg-[var(--bg-muted)]/40"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <WalletIcon
+                          providerCode={tx.walletId?.providerCode || "custom"}
+                          color={tx.walletId?.color || "#3B82F6"}
+                          size="sm"
+                        />
+                        <div>
+                          <p className="text-xs font-bold">
+                            {tx.walletId?.displayName || "-"}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-secondary)]">
+                            {tx.destinationWalletId
+                              ? `← ${tx.destinationWalletId.displayName}`
+                              : tx.walletId?.providerNameAr || ""}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-xs font-semibold">
+                      {TRANSACTION_TYPE_LABELS[tx.type]}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-extrabold tabular-nums">
+                      {formatEGP(tx.amountPiastres)}
+                    </td>
+                    <td className="py-3 px-4 tabular-nums">
+                      <p className="text-xs font-bold text-emerald-500">
+                        {formatEGP(tx.commissionPiastres)}
+                      </p>
+                      <span className="text-[10px] text-[var(--text-secondary)]">
+                        {tx.commissionSource === "auto" ? "تلقائي" : "يدوي"}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--text-secondary)]" dir="ltr">
+                      {tx.customerPhone || tx.referenceNumber || "-"}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--text-secondary)] tabular-nums">
+                      {formatArabicDateTime(tx.transactionDate)}
+                    </td>
+                    <td className="py-3 px-4">
+                      {tx.type === "reversal" ? (
+                        <Badge variant="info">عكسية</Badge>
+                      ) : tx.status === "reversed" ? (
+                        <Badge variant="danger">معكوسة</Badge>
+                      ) : (
+                        <Badge variant="success">مكتملة</Badge>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      {tx.type !== "reversal" && tx.status === "completed" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setReverseTarget(tx);
+                            setReverseReason("");
+                          }}
+                          title="عكس العملية"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-between border-t border-[var(--border-color)] px-4 py-3 text-xs">
+          <span className="text-[var(--text-secondary)]">
+            صفحة {page} من {totalPages}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronRight className="h-4 w-4" />
+              السابق
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              التالي
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <TransactionModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        wallets={wallets}
+        onSuccess={loadData}
+      />
+
+      <Modal
+        open={Boolean(reverseTarget)}
+        onClose={() => setReverseTarget(null)}
+        title="عكس / تصحيح عملية مالية"
+        description="لا يتم حذف العمليات المالية نهائياً، بل يتم تسجيل عملية عكسية لإعادة الأرصدة بدقة"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleReverse} className="space-y-4">
+          <div className="rounded-xl bg-[var(--bg-muted)] p-3 text-xs space-y-1">
+            <p className="font-bold">
+              {reverseTarget ? TRANSACTION_TYPE_LABELS[reverseTarget.type] : ""} —{" "}
+              {reverseTarget ? formatEGP(reverseTarget.amountPiastres) : ""}
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              المحفظة: {reverseTarget?.walletId?.displayName}
+            </p>
+          </div>
+          <div>
+            <Label>سبب عكس العملية (إلزامي)</Label>
+            <Textarea
+              required
+              minLength={3}
+              placeholder="مثال: إدخال مبلغ بالخطأ أو إلغاء العميل للعملية..."
+              value={reverseReason}
+              onChange={(e) => setReverseReason(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReverseTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button type="submit" variant="destructive" disabled={reversing}>
+              {reversing && <Loader2 className="h-4 w-4 animate-spin" />}
+              تأكيد العكس
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

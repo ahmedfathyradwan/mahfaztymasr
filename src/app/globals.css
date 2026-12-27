@@ -1,26 +1,90 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-main: #f5f6f7;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-muted: #f0f2f4;
+  --border-color: #e5e7eb;
+  --text-primary: #24292f;
+  --text-secondary: #747c85;
+  --accent-primary: #2563eb;
+  --accent-primary-hover: #1d4ed8;
+}
+
+.dark {
+  --bg-main: #111315;
+  --bg-sidebar: #191c1f;
+  --bg-card: #202428;
+  --bg-muted: #272c31;
+  --border-color: #30353a;
+  --text-primary: #f1f3f5;
+  --text-secondary: #a0a7ae;
+  --accent-primary: #3b82f6;
+  --accent-primary-hover: #2563eb;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-main);
+  --color-foreground: var(--text-primary);
+  --color-sidebar: var(--bg-sidebar);
+  --color-card: var(--bg-card);
+  --color-muted: var(--bg-muted);
+  --color-border: var(--border-color);
+  --color-secondary-text: var(--text-secondary);
+  --font-sans: var(--font-cairo), "Cairo", system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--border-color);
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-cairo), "Cairo", system-ui, -apple-system, sans-serif;
+}
+
+/* Tabular figures for crisp financial numbers */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
+
+/* Print / PDF Export styles for Arabic RTL */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  html {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-card {
+    border: 1px solid #d1d5db !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
 }
