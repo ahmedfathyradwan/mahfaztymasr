@@ -67,6 +67,8 @@ export const createWalletSchema = z.object({
 export const updateWalletSchema = z.object({
   displayName: z.string().trim().min(2).max(100).optional(),
   phoneNumber: z.string().trim().max(32).optional(),
+  currentBalanceEgp: z.coerce.number().min(0, "رصيد المحفظة لا يمكن أن يكون سالباً").optional(),
+  shopPassword: z.string().optional(),
   monthlyLimitEgp: z.coerce.number().min(0).optional(),
   withdrawLimitEgp: z.coerce.number().min(0).optional(),
   depositLimitEgp: z.coerce.number().min(0).optional(),
@@ -106,6 +108,7 @@ export const reverseTransactionSchema = z.object({
 
 export const cashAdjustmentSchema = z.object({
   setBalanceEgp: z.coerce.number().min(0, "الرصيد لا يمكن أن يكون سالباً").optional(),
+  shopPassword: z.string().optional(),
   direction: z.enum(["in", "out"]).optional(),
   amountEgp: z.coerce.number().positive("المبلغ يجب أن يكون أكبر من صفر").optional(),
   notes: z.string().trim().max(400).optional(),

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { requireShopSession } from "@/lib/auth";
+import { requireShopSession, verifyShopPassword } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Transaction, Wallet, WalletCycle } from "@/models";
 import { updateWalletSchema } from "@/lib/validation";
@@ -60,6 +60,16 @@ export async function PATCH(
 
     if (parsed.displayName !== undefined) wallet.displayName = parsed.displayName;
     if (parsed.phoneNumber !== undefined) wallet.phoneNumber = parsed.phoneNumber;
+
+    let previousBalancePiastres: number | undefined;
+    if (parsed.currentBalanceEgp !== undefined) {
+      const targetBalancePiastres = toPiastres(parsed.currentBalanceEgp);
+      if (targetBalancePiastres !== wallet.currentBalancePiastres) {
+        await verifyShopPassword(session.shopId, parsed.shopPassword);
+        previousBalancePiastres = wallet.currentBalancePiastres;
+        wallet.currentBalancePiastres = targetBalancePiastres;
+      }
+    }
     if (parsed.monthlyLimitEgp !== undefined) {
       wallet.monthlyLimitPiastres = toPiastres(parsed.monthlyLimitEgp);
       await WalletCycle.updateOne(
@@ -94,7 +104,17 @@ export async function PATCH(
       action: "wallet.update",
       entityType: "Wallet",
       entityId: String(wallet._id),
-      details: parsed,
+      details: {
+        displayName: parsed.displayName,
+        phoneNumber: parsed.phoneNumber,
+        monthlyLimitEgp: parsed.monthlyLimitEgp,
+        ...(previousBalancePiastres !== undefined
+          ? {
+              previousBalancePiastres,
+              newBalancePiastres: wallet.currentBalancePiastres,
+            }
+          : {}),
+      },
       ipAddress: getClientIp(request),
     });
 

@@ -75,6 +75,7 @@ export default function CashPage() {
   const [saving, setSaving] = React.useState(false);
 
   const [cashBalanceInput, setCashBalanceInput] = React.useState("");
+  const [cashPassword, setCashPassword] = React.useState("");
 
   const [closeForm, setCloseForm] = React.useState({
     actualCashEgp: "",
@@ -111,6 +112,10 @@ export default function CashPage() {
       toast.error("يرجى إدخال رصيد صحيح");
       return;
     }
+    if (!cashPassword.trim()) {
+      toast.error("يرجى إدخال كلمة مرور المحل");
+      return;
+    }
     try {
       setSaving(true);
       const res = await fetch("/api/cash", {
@@ -118,6 +123,7 @@ export default function CashPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           setBalanceEgp: numeric,
+          shopPassword: cashPassword,
         }),
       });
       const data = await res.json();
@@ -190,6 +196,7 @@ export default function CashPage() {
             variant="outline"
             onClick={() => {
               setCashBalanceInput(String(summary.expectedCashPiastres / 100));
+              setCashPassword("");
               setAdjustOpen(true);
             }}
           >
@@ -395,6 +402,18 @@ export default function CashPage() {
               className="tabular-nums font-bold text-lg h-12"
               value={cashBalanceInput}
               onChange={(e) => setCashBalanceInput(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="cash-password-input">كلمة مرور المحل</Label>
+            <Input
+              id="cash-password-input"
+              type="password"
+              dir="ltr"
+              placeholder="••••••••"
+              required
+              value={cashPassword}
+              onChange={(e) => setCashPassword(e.target.value)}
             />
           </div>
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">

@@ -161,3 +161,26 @@ export async function requireShopSession(): Promise<SessionPayload & { shopId: s
   }
   return session as SessionPayload & { shopId: string };
 }
+
+export async function verifyShopPassword(
+  shopId: string,
+  password?: string
+): Promise<void> {
+  if (!password || !password.trim()) {
+    throw new AuthError("يرجى إدخال كلمة مرور المحل لتأكيد تعديل الرصيد", 400);
+  }
+
+  await connectDB();
+  const owner = await User.findOne({ shopId, role: "shop_owner" })
+    .select("passwordHash")
+    .lean();
+
+  if (!owner) {
+    throw new AuthError("حساب صاحب المحل غير موجود", 404);
+  }
+
+  const valid = await verifyPassword(password, owner.passwordHash);
+  if (!valid) {
+    throw new AuthError("كلمة مرور المحل غير صحيحة", 403);
+  }
+}

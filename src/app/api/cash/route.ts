@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
-import { requireShopSession } from "@/lib/auth";
+import { requireShopSession, verifyShopPassword } from "@/lib/auth";
 import { connectDB, withOptionalTransaction } from "@/lib/db";
 import { CashLedger, DailySummary, Shop } from "@/models";
 import { cashAdjustmentSchema } from "@/lib/validation";
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     const parsed = cashAdjustmentSchema.parse(body);
 
     await connectDB();
+    await verifyShopPassword(session.shopId, parsed.shopPassword);
     const shopObjId = new mongoose.Types.ObjectId(session.shopId);
     const userObjId = new mongoose.Types.ObjectId(session.userId);
     const entryDate = parsed.entryDate ? new Date(parsed.entryDate) : new Date();

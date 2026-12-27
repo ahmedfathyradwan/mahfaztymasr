@@ -78,6 +78,8 @@ export default function WalletsPage() {
   const [editForm, setEditForm] = React.useState({
     displayName: "",
     phoneNumber: "",
+    currentBalanceEgp: "0",
+    shopPassword: "",
     monthlyLimitEgp: "200000",
     lowBalanceThresholdEgp: "1000",
   });
@@ -178,6 +180,8 @@ export default function WalletsPage() {
     setEditForm({
       displayName: w.displayName,
       phoneNumber: w.phoneNumber || "",
+      currentBalanceEgp: String(w.currentBalancePiastres / 100),
+      shopPassword: "",
       monthlyLimitEgp: String(w.monthlyLimitPiastres / 100),
       lowBalanceThresholdEgp: String(w.lowBalanceThresholdPiastres / 100),
     });
@@ -186,6 +190,13 @@ export default function WalletsPage() {
   async function handleEditWallet(e: React.FormEvent) {
     e.preventDefault();
     if (!editWallet) return;
+    const balanceChanged =
+      Math.round(Number(editForm.currentBalanceEgp || 0) * 100) !==
+      editWallet.currentBalancePiastres;
+    if (balanceChanged && !editForm.shopPassword.trim()) {
+      toast.error("يرجى إدخال كلمة مرور المحل لتأكيد تعديل الرصيد");
+      return;
+    }
     try {
       setSaving(true);
       const res = await fetch(`/api/wallets/${editWallet._id}`, {
@@ -194,6 +205,8 @@ export default function WalletsPage() {
         body: JSON.stringify({
           displayName: editForm.displayName,
           phoneNumber: editForm.phoneNumber,
+          currentBalanceEgp: Number(editForm.currentBalanceEgp || 0),
+          shopPassword: balanceChanged ? editForm.shopPassword : undefined,
           monthlyLimitEgp: Number(editForm.monthlyLimitEgp || 0),
           lowBalanceThresholdEgp: Number(editForm.lowBalanceThresholdEgp || 0),
         }),
@@ -493,6 +506,39 @@ export default function WalletsPage() {
                 value={editForm.phoneNumber}
                 onChange={(e) =>
                   setEditForm({ ...editForm, phoneNumber: e.target.value })
+                }
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label>رصيد المحفظة الحالي (ج.م)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                className="tabular-nums font-bold"
+                value={editForm.currentBalanceEgp}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, currentBalanceEgp: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <Label>كلمة مرور المحل (مطلوبة عند تعديل الرصيد)</Label>
+              <Input
+                type="password"
+                dir="ltr"
+                placeholder="••••••••"
+                required={
+                  Boolean(editWallet) &&
+                  Math.round(Number(editForm.currentBalanceEgp || 0) * 100) !==
+                    editWallet!.currentBalancePiastres
+                }
+                value={editForm.shopPassword}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, shopPassword: e.target.value })
                 }
               />
             </div>
