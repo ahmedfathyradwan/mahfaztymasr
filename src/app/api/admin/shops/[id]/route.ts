@@ -1,7 +1,20 @@
 import { NextResponse } from "next/server";
 import { hashPassword, requireSuperAdmin } from "@/lib/auth";
-import { connectDB } from "@/lib/db";
-import { Shop, Subscription, User } from "@/models";
+import { connectDB, withOptionalTransaction } from "@/lib/db";
+import {
+  AuditLog,
+  CashLedger,
+  CommissionRule,
+  DailySummary,
+  Expense,
+  Shop,
+  Subscription,
+  Transaction,
+  User,
+  Wallet,
+  WalletCycle,
+  WalletProvider,
+} from "@/models";
 import { updateShopSchema } from "@/lib/validation";
 import { AppError, handleApiError } from "@/lib/api-helpers";
 import { getClientIp, logAudit } from "@/lib/audit";
@@ -88,6 +101,63 @@ export async function PATCH(
     });
 
     return NextResponse.json({ shop: shop.toObject() });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const admin = await requireSuperAdmin();
+    const { id } = await context.params;
+    await connectDB();
+
+    const shop = await Shop.findById(id).lean();
+    if (!shop) {
+      throw new AppError("المحل غير موجود", 404);
+    }
+
+    await withOptionalTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      const filter = { shopId: shop._id };
+
+      await Promise.all([
+        Transaction.deleteMany(filter, opts),
+        CashLedger.deleteMany(filter, opts),
+        DailySummary.deleteMany(filter, opts),
+        Expense.deleteMany(filter, opts),
+        CommissionRule.deleteMany(filter, opts),
+        WalletCycle.deleteMany(filter, opts),
+        Wallet.deleteMany(filter, opts),
+        WalletProvider.deleteMany(filter, opts),
+        Subscription.deleteMany(filter, opts),
+        User.deleteMany({ shopId: shop._id, role: { $ne: "super_admin" } }, opts),
+        AuditLog.deleteMany(filter, opts),
+      ]);
+
+      await Shop.deleteOne({ _id: shop._id }, opts);
+
+      await logAudit({
+        shopId: null,
+        userId: admin.userId,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "admin.shop.delete",
+        entityType: "Shop",
+        entityId: String(shop._id),
+        details: {
+          shopName: shop.name,
+          ownerName: shop.ownerName,
+        },
+        ipAddress: getClientIp(request),
+        session,
+      });
+    });
+
+    return NextResponse.json({ success: true, message: "تم حذف حساب المحل وجميع بياناته بنجاح" });
   } catch (error) {
     return handleApiError(error);
   }

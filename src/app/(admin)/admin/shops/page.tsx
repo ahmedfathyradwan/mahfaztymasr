@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Store,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -51,6 +52,8 @@ export default function AdminShopsPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editShop, setEditShop] = React.useState<ShopItem | null>(null);
   const [resetShop, setResetShop] = React.useState<ShopItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<ShopItem | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
   const [createForm, setCreateForm] = React.useState({
@@ -245,6 +248,28 @@ export default function AdminShopsPage() {
     }
   }
 
+  async function handleDeleteShop() {
+    if (!deleteTarget) return;
+    try {
+      setDeleting(true);
+      const res = await fetch(`/api/admin/shops/${deleteTarget._id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "تعذر حذف حساب المحل");
+        return;
+      }
+      toast.success("تم حذف حساب المحل وجميع بياناته بنجاح");
+      setDeleteTarget(null);
+      loadShops();
+    } catch {
+      toast.error("حدث خطأ في الاتصال");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -374,6 +399,14 @@ export default function AdminShopsPage() {
                           ) : (
                             <CheckCircle2 className="h-3.5 w-3.5" />
                           )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => setDeleteTarget(shop)}
+                          title="حذف حساب المحل"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </td>
@@ -621,6 +654,43 @@ export default function AdminShopsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+      {/* Delete Shop Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="تأكيد حذف حساب المحل"
+        description="سيتم حذف حساب المحل والمستخدم والمحافظ وجميع العمليات والبيانات المرتبطة به نهائياً."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs space-y-1">
+            <p className="font-bold text-red-600 dark:text-red-400">
+              {deleteTarget?.name}
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              المالك: {deleteTarget?.ownerName} ({deleteTarget?.owner?.username || "-"})
+            </p>
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleDeleteShop}
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              حذف نهائي
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
