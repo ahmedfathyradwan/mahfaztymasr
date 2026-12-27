@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Banknote,
-  Coins,
   Layers,
   Loader2,
   Plus,
@@ -160,7 +159,7 @@ export default function DashboardPage() {
       color: "text-emerald-500 bg-emerald-500/10",
     },
     {
-      label: "إجمالي السيولة المتاحة",
+      label: "إجمالي رأس مال المحل",
       value: formatEGP(s?.totalLiquidityPiastres ?? 0),
       icon: Layers,
       color: "text-violet-500 bg-violet-500/10",
@@ -176,12 +175,6 @@ export default function DashboardPage() {
       value: formatEGP(s?.todayVolumePiastres ?? 0),
       icon: ArrowUpRight,
       color: "text-amber-500 bg-amber-500/10",
-    },
-    {
-      label: "عمولات اليوم",
-      value: formatEGP(s?.todayCommissionPiastres ?? 0),
-      icon: Coins,
-      color: "text-indigo-500 bg-indigo-500/10",
     },
     {
       label: "صافي ربح اليوم",
