@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -11,10 +12,32 @@ const cairo = Cairo({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#2563EB",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: "محفظتي مصر | نظام إدارة المحافظ الإلكترونية والمبيعات",
   description:
-    "منصة SaaS متكاملة لإدارة المحافظ الإلكترونية (فودافون كاش، أورنج كاش، اتصالات كاش، إنستاباي) والأرصدة النقدية والأرباح اليومية للمحلات في مصر.",
+    "منصة SaaS متكاملة لإدارة المحافظ الإلكترونية (فودافون كاش، أورنج كاش، اتصالات كاش، وي باي، إنستاباي) والأرصدة النقدية والأرباح اليومية للمحلات في مصر.",
+  applicationName: "محفظتي مصر",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "محفظتي مصر",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export default function RootLayout({
@@ -31,6 +54,7 @@ export default function RootLayout({
           enableSystem={false}
           storageKey="mahfaztymasr-theme"
         >
+          <PwaRegister />
           {children}
           <Toaster
             position="top-center"

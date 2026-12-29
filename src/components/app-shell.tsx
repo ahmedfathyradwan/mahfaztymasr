@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PwaInstallButton } from "@/components/pwa-register";
 import { cn } from "@/lib/utils";
 import type { SessionPayload } from "@/lib/auth";
 import { APP_NAME, APP_NAME_AR } from "@/lib/constants";
@@ -196,6 +197,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <PwaInstallButton />
             <ThemeToggle />
           </div>
         </header>
