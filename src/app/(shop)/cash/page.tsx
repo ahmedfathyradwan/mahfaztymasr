@@ -7,10 +7,12 @@ import {
   Banknote,
   CheckCircle2,
   ClipboardCheck,
+  Gauge,
   Loader2,
   Plus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { WalletIcon } from "@/components/wallet-badge";
 import {
   Badge,
   Button,
@@ -381,6 +383,127 @@ export default function CashPage() {
           </div>
         </Card>
       )}
+
+      {/* Wallet Limits Reference Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <Card className="overflow-hidden lg:col-span-8">
+          <div className="border-b border-[var(--border-color)] px-5 py-4 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold flex items-center gap-2">
+              <Gauge className="h-4.5 w-4.5 text-blue-500" />
+              الحدود اليومية والشهرية للمحافظ الإلكترونية
+            </h2>
+            <Badge variant="muted">بالجنيه المصري</Badge>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-color)] bg-[var(--bg-muted)] text-xs text-[var(--text-secondary)]">
+                  <th className="py-3 px-4 text-right font-semibold">المحفظة</th>
+                  <th className="py-3 px-4 text-right font-semibold">أقصى رصيد</th>
+                  <th className="py-3 px-4 text-right font-semibold">يومياً</th>
+                  <th className="py-3 px-4 text-right font-semibold">شهرياً</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  {
+                    code: "vodafone_cash",
+                    name: "فودافون كاش",
+                    color: "#E60000",
+                    maxBalance: "100,000",
+                    daily: "60,000",
+                    monthly: "200,000",
+                  },
+                  {
+                    code: "orange_cash",
+                    name: "أورنج كاش",
+                    color: "#FF7900",
+                    maxBalance: "200,000",
+                    daily: "60,000",
+                    monthly: "200,000",
+                  },
+                  {
+                    code: "etisalat_cash",
+                    name: "اتصالات كاش",
+                    color: "#00A650",
+                    maxBalance: "غير مؤكد",
+                    daily: "غير مؤكد",
+                    monthly: "غير مؤكد",
+                  },
+                  {
+                    code: "we_pay",
+                    name: "WE Pay",
+                    color: "#7C3AED",
+                    maxBalance: "200,000",
+                    daily: "60,000",
+                    monthly: "200,000",
+                  },
+                ].map((row) => (
+                  <tr
+                    key={row.code}
+                    className="border-b border-[var(--border-color)] last:border-0 text-xs"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <WalletIcon providerCode={row.code} color={row.color} size="sm" />
+                        <span className="font-bold">{row.name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-semibold tabular-nums">
+                      {row.maxBalance}
+                    </td>
+                    <td className="py-3 px-4 font-semibold tabular-nums">{row.daily}</td>
+                    <td className="py-3 px-4 font-bold tabular-nums text-blue-500">
+                      {row.monthly}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <Card className="overflow-hidden lg:col-span-4">
+          <div className="border-b border-[var(--border-color)] px-5 py-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <WalletIcon
+                providerCode="instapay"
+                color="#6C2BD9"
+                secondaryColor="#FF7900"
+                size="sm"
+              />
+              <h2 className="text-base font-bold">إنستاباي (InstaPay)</h2>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-color)] bg-[var(--bg-muted)] text-xs text-[var(--text-secondary)]">
+                  <th className="py-3 px-4 text-right font-semibold">نوع الحد</th>
+                  <th className="py-3 px-4 text-right font-semibold">القيمة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "أقصى تحويل للعملية الواحدة", value: "70,000 جنيه" },
+                  { label: "أقصى تحويل يومي", value: "120,000 جنيه" },
+                  { label: "أقصى تحويل شهري", value: "400,000 جنيه" },
+                ].map((item) => (
+                  <tr
+                    key={item.label}
+                    className="border-b border-[var(--border-color)] last:border-0 text-xs"
+                  >
+                    <td className="py-3 px-4 font-semibold">{item.label}</td>
+                    <td className="py-3 px-4 font-bold tabular-nums text-violet-500">
+                      {item.value}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
 
       {/* Cash Balance Edit Modal (single input only) */}
       <Modal
