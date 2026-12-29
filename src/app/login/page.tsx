@@ -145,6 +145,9 @@ export default function LoginPage() {
           <span className="rounded-full px-2.5 py-1 text-white" style={{ background: "#00A650" }}>
             اتصالات كاش
           </span>
+          <span className="rounded-full px-2.5 py-1 text-white" style={{ background: "#7C3AED" }}>
+            وي باي
+          </span>
           <span
             className="rounded-full px-2.5 py-1 text-white"
             style={{ background: "linear-gradient(135deg, #6C2BD9 0%, #FF7900 100%)" }}

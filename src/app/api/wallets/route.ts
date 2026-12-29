@@ -76,7 +76,10 @@ export async function POST(request: Request) {
     }
 
     const openingBalancePiastres = toPiastres(parsed.openingBalanceEgp);
-    const monthlyLimitPiastres = toPiastres(parsed.monthlyLimitEgp);
+    const monthlyLimitPiastres =
+      parsed.monthlyLimitEgp > 0
+        ? toPiastres(parsed.monthlyLimitEgp)
+        : provider.defaultMonthlyLimitPiastres;
 
     const wallet = await Wallet.create({
       shopId: shopObjId,

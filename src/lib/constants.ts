@@ -62,6 +62,14 @@ export const BUILT_IN_PROVIDERS: BuiltInProvider[] = [
     defaultMonthlyLimitPiastres: 200_000 * 100,
   },
   {
+    code: "we_pay",
+    nameAr: "وي باي",
+    nameEn: "WE Pay",
+    color: "#7C3AED",
+    secondaryColor: "#5B21B6",
+    defaultMonthlyLimitPiastres: 200_000 * 100,
+  },
+  {
     code: "instapay",
     nameAr: "إنستاباي",
     nameEn: "InstaPay",
