@@ -6,6 +6,7 @@ import { Eye, EyeOff, Loader2, Lock, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, Input, Label } from "@/components/ui/primitives";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PwaInstallButton } from "@/components/pwa-register";
 import { APP_NAME, APP_NAME_AR } from "@/lib/constants";
 
 export default function LoginPage() {
@@ -43,7 +44,8 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-main)] px-4 py-10 relative">
-      <div className="absolute top-4 left-4">
+      <div className="absolute top-4 left-4 flex items-center gap-2">
+        <PwaInstallButton />
         <ThemeToggle />
       </div>
 
