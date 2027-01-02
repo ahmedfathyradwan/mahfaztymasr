@@ -8,8 +8,8 @@ import {
   ChevronRight,
   Edit3,
   Loader2,
-  RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -20,7 +20,6 @@ import {
   Label,
   Modal,
   Select,
-  Textarea,
 } from "@/components/ui/primitives";
 import { WalletIcon } from "@/components/wallet-badge";
 import {
@@ -74,9 +73,9 @@ export default function TransactionsPage() {
   const [toDate, setToDate] = React.useState("");
   const [addOpen, setAddOpen] = React.useState(false);
   const [addMode, setAddMode] = React.useState<SendReceiveMode>("send");
-  const [reverseTarget, setReverseTarget] = React.useState<TxItem | null>(null);
-  const [reverseReason, setReverseReason] = React.useState("");
-  const [reversing, setReversing] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<TxItem | null>(null);
+  const [deletePassword, setDeletePassword] = React.useState("");
+  const [deleting, setDeleting] = React.useState(false);
 
   const [editTarget, setEditTarget] = React.useState<TxItem | null>(null);
   const [editAmountEgp, setEditAmountEgp] = React.useState("");
@@ -175,32 +174,33 @@ export default function TransactionsPage() {
     }
   }
 
-  async function handleReverse(e: React.FormEvent) {
+  async function handleDeleteTx(e: React.FormEvent) {
     e.preventDefault();
-    if (!reverseTarget || reverseReason.trim().length < 3) {
-      toast.error("يرجى كتابة سبب العكس (3 أحرف على الأقل)");
+    if (!deleteTarget) return;
+    if (!deletePassword.trim()) {
+      toast.error("يرجى إدخال كلمة مرور المحل");
       return;
     }
     try {
-      setReversing(true);
-      const res = await fetch(`/api/transactions/${reverseTarget._id}/reverse`, {
-        method: "POST",
+      setDeleting(true);
+      const res = await fetch(`/api/transactions/${deleteTarget._id}`, {
+        method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: reverseReason.trim() }),
+        body: JSON.stringify({ shopPassword: deletePassword }),
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "تعذر عكس العملية");
+        toast.error(data.error || "تعذر حذف العملية");
         return;
       }
-      toast.success("تم تسجيل العملية العكسية وتصحيح الأرصدة");
-      setReverseTarget(null);
-      setReverseReason("");
+      toast.success("تم حذف العملية وإعادة الأرصدة بنجاح");
+      setDeleteTarget(null);
+      setDeletePassword("");
       loadData();
     } catch {
       toast.error("حدث خطأ في الاتصال");
     } finally {
-      setReversing(false);
+      setDeleting(false);
     }
   }
 
@@ -403,12 +403,12 @@ export default function TransactionsPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              setReverseTarget(tx);
-                              setReverseReason("");
+                              setDeleteTarget(tx);
+                              setDeletePassword("");
                             }}
-                            title="عكس العملية"
+                            title="حذف العملية"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 text-red-500" />
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
                           </Button>
                         </div>
                       )}
@@ -551,43 +551,45 @@ export default function TransactionsPage() {
       </Modal>
 
       <Modal
-        open={Boolean(reverseTarget)}
-        onClose={() => setReverseTarget(null)}
-        title="عكس / تصحيح عملية مالية"
-        description="لا يتم حذف العمليات المالية نهائياً، بل يتم تسجيل عملية عكسية لإعادة الأرصدة بدقة"
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="حذف العملية المالية"
+        description="سيتم حذف العملية وإعادة أرصدة المحفظة والكاش وصافي الربح كما كانت قبلها."
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleReverse} className="space-y-4">
-          <div className="rounded-xl bg-[var(--bg-muted)] p-3 text-xs space-y-1">
-            <p className="font-bold">
-              {reverseTarget ? TRANSACTION_TYPE_LABELS[reverseTarget.type] : ""} —{" "}
-              {reverseTarget ? formatEGP(reverseTarget.amountPiastres) : ""}
+        <form onSubmit={handleDeleteTx} className="space-y-4">
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs space-y-1">
+            <p className="font-bold text-red-600 dark:text-red-400">
+              {deleteTarget ? TRANSACTION_TYPE_LABELS[deleteTarget.type] : ""} —{" "}
+              {deleteTarget ? formatEGP(deleteTarget.amountPiastres) : ""}
             </p>
             <p className="text-[var(--text-secondary)]">
-              المحفظة: {reverseTarget?.walletId?.displayName}
+              المحفظة: {deleteTarget?.walletId?.displayName}
             </p>
           </div>
           <div>
-            <Label>سبب عكس العملية (إلزامي)</Label>
-            <Textarea
+            <Label htmlFor="delete-tx-password">كلمة مرور المحل</Label>
+            <Input
+              id="delete-tx-password"
+              type="password"
+              dir="ltr"
+              placeholder="••••••••"
               required
-              minLength={3}
-              placeholder="مثال: إدخال مبلغ بالخطأ أو إلغاء العميل للعملية..."
-              value={reverseReason}
-              onChange={(e) => setReverseReason(e.target.value)}
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setReverseTarget(null)}
+              onClick={() => setDeleteTarget(null)}
             >
               إلغاء
             </Button>
-            <Button type="submit" variant="destructive" disabled={reversing}>
-              {reversing && <Loader2 className="h-4 w-4 animate-spin" />}
-              تأكيد العكس
+            <Button type="submit" variant="destructive" disabled={deleting}>
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              تأكيد الحذف
             </Button>
           </div>
         </form>

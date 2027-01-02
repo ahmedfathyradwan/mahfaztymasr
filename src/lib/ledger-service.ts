@@ -776,3 +776,118 @@ export async function editFinancialTransaction(params: {
     return { transaction: tx.toObject() };
   });
 }
+
+export async function deleteFinancialTransaction(params: {
+  sessionUser: SessionPayload & { shopId: string };
+  transactionId: string;
+  shopPassword: string;
+  ipAddress?: string;
+}) {
+  await verifyShopPassword(params.sessionUser.shopId, params.shopPassword);
+
+  const shopObjId = new mongoose.Types.ObjectId(params.sessionUser.shopId);
+  const userObjId = new mongoose.Types.ObjectId(params.sessionUser.userId);
+  const now = new Date();
+
+  return withOptionalTransaction(async (session) => {
+    const tx = await Transaction.findOne(
+      { _id: params.transactionId, shopId: shopObjId },
+      null,
+      sessionOpts(session)
+    );
+    if (!tx) {
+      throw new AppError("العملية غير موجودة", 404);
+    }
+
+    if (tx.status === "completed") {
+      const updatedSource = await Wallet.findOneAndUpdate(
+        { _id: tx.walletId, shopId: shopObjId },
+        { $inc: { currentBalancePiastres: -tx.walletDeltaPiastres } },
+        { new: true, ...sessionOpts(session) }
+      );
+
+      if (tx.destinationWalletId && tx.destinationWalletDeltaPiastres !== 0) {
+        await Wallet.findOneAndUpdate(
+          { _id: tx.destinationWalletId, shopId: shopObjId },
+          { $inc: { currentBalancePiastres: -tx.destinationWalletDeltaPiastres } },
+          sessionOpts(session)
+        );
+      }
+
+      if (tx.type !== "reversal") {
+        const bucket = getLimitBucket(tx.type);
+        const cycleDec: Record<string, number> = {
+          usedPiastres: -tx.amountPiastres,
+          transactionCount: -1,
+        };
+        if (bucket === "withdraw") cycleDec.usedWithdrawPiastres = -tx.amountPiastres;
+        if (bucket === "deposit") cycleDec.usedDepositPiastres = -tx.amountPiastres;
+        if (bucket === "transfer") cycleDec.usedTransferPiastres = -tx.amountPiastres;
+
+        await WalletCycle.updateOne(
+          { walletId: tx.walletId, monthKey: tx.monthKey },
+          {
+            $inc: cycleDec,
+            ...(updatedSource
+              ? { $set: { closingBalancePiastres: updatedSource.currentBalancePiastres } }
+              : {}),
+          },
+          sessionOpts(session)
+        );
+      }
+
+      let expectedCashAfter: number | undefined;
+      if (tx.cashDeltaPiastres !== 0) {
+        const cashRes = await recordCashLedgerEntry({
+          shopId: shopObjId,
+          entryType: "reversal",
+          amountPiastres: -tx.cashDeltaPiastres,
+          notes: `حذف عملية مالية (${updatedSource?.displayName || "محفظة"})`,
+          entryDate: now,
+          createdBy: userObjId,
+          createdByName: params.sessionUser.name,
+          session,
+        });
+        expectedCashAfter = cashRes.balanceAfterPiastres;
+      }
+
+      if (tx.type !== "reversal") {
+        await upsertDailySummaryDelta({
+          shopId: shopObjId,
+          dateKey: tx.dateKey,
+          transactionCountDelta: -1,
+          volumeDelta: -tx.amountPiastres,
+          commissionDelta: -tx.commissionPiastres,
+          transactionCostDelta: -tx.transactionCostPiastres,
+          netProfitDelta: -tx.netProfitPiastres,
+          cashInDelta: tx.cashDeltaPiastres > 0 ? -tx.cashDeltaPiastres : 0,
+          cashOutDelta: tx.cashDeltaPiastres < 0 ? -Math.abs(tx.cashDeltaPiastres) : 0,
+          expectedCashAfter,
+          session,
+        });
+      }
+    }
+
+    await Transaction.deleteOne({ _id: tx._id, shopId: shopObjId }, sessionOpts(session));
+
+    await logAudit({
+      shopId: params.sessionUser.shopId,
+      userId: params.sessionUser.userId,
+      userName: params.sessionUser.name,
+      userRole: params.sessionUser.role,
+      action: "transaction.delete",
+      entityType: "Transaction",
+      entityId: String(tx._id),
+      details: {
+        type: tx.type,
+        amountPiastres: tx.amountPiastres,
+        netProfitPiastres: tx.netProfitPiastres,
+        dateKey: tx.dateKey,
+      },
+      ipAddress: params.ipAddress,
+      session,
+    });
+
+    return { success: true };
+  });
+}

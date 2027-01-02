@@ -112,6 +112,10 @@ export const editTransactionSchema = z.object({
   shopPassword: z.string().min(1, "يرجى إدخال كلمة مرور المحل"),
 });
 
+export const deleteTransactionSchema = z.object({
+  shopPassword: z.string().min(1, "يرجى إدخال كلمة مرور المحل"),
+});
+
 export const cashAdjustmentSchema = z.object({
   setBalanceEgp: z.coerce.number().min(0, "الرصيد لا يمكن أن يكون سالباً").optional(),
   shopPassword: z.string().optional(),
