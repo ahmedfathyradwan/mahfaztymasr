@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Loader2,
   RotateCcw,
   Search,
@@ -42,6 +43,8 @@ interface TxItem {
   commissionPiastres: number;
   commissionSource: "auto" | "manual";
   netProfitPiastres: number;
+  walletDeltaPiastres?: number;
+  cashDeltaPiastres?: number;
   customerPhone: string;
   referenceNumber: string;
   notes: string;
@@ -74,6 +77,12 @@ export default function TransactionsPage() {
   const [reverseTarget, setReverseTarget] = React.useState<TxItem | null>(null);
   const [reverseReason, setReverseReason] = React.useState("");
   const [reversing, setReversing] = React.useState(false);
+
+  const [editTarget, setEditTarget] = React.useState<TxItem | null>(null);
+  const [editAmountEgp, setEditAmountEgp] = React.useState("");
+  const [editCashEgp, setEditCashEgp] = React.useState("");
+  const [editPassword, setEditPassword] = React.useState("");
+  const [editing, setEditing] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     try {
@@ -108,6 +117,63 @@ export default function TransactionsPage() {
   React.useEffect(() => {
     loadData();
   }, [loadData]);
+
+  function openEditModal(tx: TxItem) {
+    setEditTarget(tx);
+    setEditAmountEgp(String(tx.amountPiastres / 100));
+    const absCash = Math.abs(
+      tx.cashDeltaPiastres ??
+        (tx.type === "send"
+          ? tx.amountPiastres + tx.commissionPiastres
+          : tx.amountPiastres - tx.commissionPiastres)
+    );
+    setEditCashEgp(String(absCash / 100));
+    setEditPassword("");
+  }
+
+  async function handleEditTx(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editTarget) return;
+    const amt = Number(editAmountEgp);
+    const cash = Number(editCashEgp);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast.error("يرجى إدخال مبلغ صحيح أكبر من صفر");
+      return;
+    }
+    if (!Number.isFinite(cash) || cash < 0 || editCashEgp === "") {
+      toast.error("يرجى إدخال المبلغ النقدي بشكل صحيح");
+      return;
+    }
+    if (!editPassword.trim()) {
+      toast.error("يرجى إدخال كلمة مرور المحل");
+      return;
+    }
+
+    try {
+      setEditing(true);
+      const res = await fetch(`/api/transactions/${editTarget._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amountEgp: amt,
+          cashAmountEgp: cash,
+          shopPassword: editPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "تعذر تعديل العملية");
+        return;
+      }
+      toast.success("تم تعديل العملية وتحديث الأرصدة والربح بنجاح");
+      setEditTarget(null);
+      loadData();
+    } catch {
+      toast.error("حدث خطأ في الاتصال");
+    } finally {
+      setEditing(false);
+    }
+  }
 
   async function handleReverse(e: React.FormEvent) {
     e.preventDefault();
@@ -324,17 +390,27 @@ export default function TransactionsPage() {
                     </td>
                     <td className="py-3 px-4">
                       {tx.type !== "reversal" && tx.status === "completed" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setReverseTarget(tx);
-                            setReverseReason("");
-                          }}
-                          title="عكس العملية"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5 text-red-500" />
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openEditModal(tx)}
+                            title="تعديل العملية"
+                          >
+                            <Edit3 className="h-3.5 w-3.5 text-blue-500" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setReverseTarget(tx);
+                              setReverseReason("");
+                            }}
+                            title="عكس العملية"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -379,6 +455,100 @@ export default function TransactionsPage() {
         defaultType={addMode}
         onSuccess={loadData}
       />
+
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={`تعديل عملية: ${editTarget ? TRANSACTION_TYPE_LABELS[editTarget.type] : ""}`}
+        description="يتطلب تعديل مبالغ العملية إدخال كلمة مرور المحل وسيتم تحديث المحفظة والكاش والربح تلقائياً"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleEditTx} className="space-y-4">
+          <div className="rounded-xl bg-[var(--bg-muted)] p-3 text-xs">
+            <p className="font-bold">{editTarget?.walletId?.displayName || "-"}</p>
+            <p className="text-[var(--text-secondary)]">
+              {editTarget ? formatArabicDateTime(editTarget.transactionDate) : ""}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <Label htmlFor="edit-tx-amount">
+                {editTarget?.type === "receive"
+                  ? "المبلغ الواصل على المحفظة (ج.م)"
+                  : "المبلغ المحوّل من المحفظة (ج.م)"}
+              </Label>
+              <Input
+                id="edit-tx-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                className="tabular-nums font-bold"
+                value={editAmountEgp}
+                onChange={(e) => setEditAmountEgp(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-tx-cash">
+                {editTarget?.type === "receive"
+                  ? "المبلغ المسلّم للعميل نقدي (ج.م)"
+                  : "المبلغ المدفوع من العميل (ج.م)"}
+              </Label>
+              <Input
+                id="edit-tx-cash"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                className="tabular-nums font-bold"
+                value={editCashEgp}
+                onChange={(e) => setEditCashEgp(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {editAmountEgp !== "" && editCashEgp !== "" && (
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-xs">
+              <span className="font-bold">صافي الربح الجديد</span>
+              <span className="text-sm font-extrabold tabular-nums text-emerald-500">
+                {(
+                  editTarget?.type === "receive"
+                    ? Number(editAmountEgp) - Number(editCashEgp)
+                    : Number(editCashEgp) - Number(editAmountEgp)
+                ).toFixed(2)}{" "}
+                ج.م
+              </span>
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="edit-tx-password">كلمة مرور المحل</Label>
+            <Input
+              id="edit-tx-password"
+              type="password"
+              dir="ltr"
+              placeholder="••••••••"
+              required
+              value={editPassword}
+              onChange={(e) => setEditPassword(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button type="submit" disabled={editing}>
+              {editing && <Loader2 className="h-4 w-4 animate-spin" />}
+              حفظ التعديل
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(reverseTarget)}

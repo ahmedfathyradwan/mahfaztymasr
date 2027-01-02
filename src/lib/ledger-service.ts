@@ -19,6 +19,7 @@ import { withOptionalTransaction } from "@/lib/db";
 import { AppError } from "@/lib/api-helpers";
 import { getDateKey, getMonthKey } from "@/lib/utils";
 import type { SessionPayload } from "@/lib/auth";
+import { verifyShopPassword } from "@/lib/auth";
 import type { TransactionType } from "@/lib/constants";
 
 function sessionOpts(session: mongoose.ClientSession | null) {
@@ -592,5 +593,186 @@ export async function reverseFinancialTransaction(params: {
     });
 
     return { original: original.toObject(), reversal: reversalTx.toObject() };
+  });
+}
+
+export async function editFinancialTransaction(params: {
+  sessionUser: SessionPayload & { shopId: string };
+  transactionId: string;
+  amountPiastres: number;
+  cashAmountPiastres: number;
+  shopPassword: string;
+  ipAddress?: string;
+}) {
+  await verifyShopPassword(params.sessionUser.shopId, params.shopPassword);
+
+  const shopObjId = new mongoose.Types.ObjectId(params.sessionUser.shopId);
+  const userObjId = new mongoose.Types.ObjectId(params.sessionUser.userId);
+  const now = new Date();
+
+  return withOptionalTransaction(async (session) => {
+    const tx = await Transaction.findOne(
+      { _id: params.transactionId, shopId: shopObjId },
+      null,
+      sessionOpts(session)
+    );
+    if (!tx) {
+      throw new AppError("العملية غير موجودة", 404);
+    }
+    if (tx.type === "reversal") {
+      throw new AppError("لا يمكن تعديل عملية عكسية", 400);
+    }
+    if (tx.status !== "completed") {
+      throw new AppError("لا يمكن تعديل عملية معكوسة", 400);
+    }
+
+    const newAmountPiastres = Math.round(params.amountPiastres);
+    const newCashAmountPiastres = Math.round(params.cashAmountPiastres);
+
+    let newCommissionPiastres = 0;
+    if (tx.type === "send") {
+      newCommissionPiastres = newCashAmountPiastres - newAmountPiastres;
+    } else if (tx.type === "receive") {
+      newCommissionPiastres = newAmountPiastres - newCashAmountPiastres;
+    } else {
+      newCommissionPiastres = Math.max(0, newCashAmountPiastres - newAmountPiastres);
+    }
+
+    const newImpact = computeTransactionImpact({
+      type: tx.type as Exclude<TransactionType, "reversal">,
+      amountPiastres: newAmountPiastres,
+      cashAmountPiastres: newCashAmountPiastres,
+      commissionPiastres: Math.max(0, newCommissionPiastres),
+      transactionCostPiastres: tx.transactionCostPiastres,
+    });
+
+    const walletDiff = newImpact.walletDeltaPiastres - tx.walletDeltaPiastres;
+    const cashDiff = newImpact.cashDeltaPiastres - tx.cashDeltaPiastres;
+    const amountDiff = newAmountPiastres - tx.amountPiastres;
+    const commissionDiff = newCommissionPiastres - tx.commissionPiastres;
+    const netProfitDiff = newImpact.netProfitPiastres - tx.netProfitPiastres;
+
+    const wallet = await Wallet.findOne(
+      { _id: tx.walletId, shopId: shopObjId },
+      null,
+      sessionOpts(session)
+    );
+    if (!wallet) {
+      throw new AppError("المحفظة المرتبطة غير موجودة", 404);
+    }
+    if (wallet.currentBalancePiastres + walletDiff < 0) {
+      throw new AppError(
+        `رصيد المحفظة غير كافٍ لتطبيق هذا التعديل. المتاح: ${(wallet.currentBalancePiastres / 100).toFixed(2)} ج.م`,
+        400
+      );
+    }
+
+    if (cashDiff < 0) {
+      const shop = await Shop.findById(shopObjId, "currentCashPiastres", sessionOpts(session));
+      if (!shop) throw new AppError("المحل غير موجود", 404);
+      if (shop.currentCashPiastres + cashDiff < 0) {
+        throw new AppError(
+          `الرصيد النقدي في المحل غير كافٍ لتطبيق هذا التعديل. المتاح: ${(shop.currentCashPiastres / 100).toFixed(2)} ج.م`,
+          400
+        );
+      }
+    }
+
+    const updatedWallet = await Wallet.findOneAndUpdate(
+      { _id: tx.walletId, shopId: shopObjId },
+      { $inc: { currentBalancePiastres: walletDiff } },
+      { new: true, ...sessionOpts(session) }
+    );
+
+    if (amountDiff !== 0) {
+      const bucket = getLimitBucket(tx.type);
+      const cycleInc: Record<string, number> = { usedPiastres: amountDiff };
+      if (bucket === "withdraw") cycleInc.usedWithdrawPiastres = amountDiff;
+      if (bucket === "deposit") cycleInc.usedDepositPiastres = amountDiff;
+      if (bucket === "transfer") cycleInc.usedTransferPiastres = amountDiff;
+
+      await WalletCycle.updateOne(
+        { walletId: tx.walletId, monthKey: tx.monthKey },
+        {
+          $inc: cycleInc,
+          ...(updatedWallet
+            ? { $set: { closingBalancePiastres: updatedWallet.currentBalancePiastres } }
+            : {}),
+        },
+        sessionOpts(session)
+      );
+    }
+
+    let expectedCashAfter: number | undefined;
+    if (cashDiff !== 0) {
+      const cashRes = await recordCashLedgerEntry({
+        shopId: shopObjId,
+        entryType: cashDiff > 0 ? "adjustment_in" : "adjustment_out",
+        amountPiastres: cashDiff,
+        notes: `تعديل عملية مالية (${wallet.displayName})`,
+        entryDate: now,
+        createdBy: userObjId,
+        createdByName: params.sessionUser.name,
+        transactionId: tx._id as mongoose.Types.ObjectId,
+        session,
+      });
+      expectedCashAfter = cashRes.balanceAfterPiastres;
+    }
+
+    const oldCashIn = tx.cashDeltaPiastres > 0 ? tx.cashDeltaPiastres : 0;
+    const oldCashOut = tx.cashDeltaPiastres < 0 ? Math.abs(tx.cashDeltaPiastres) : 0;
+    const newCashIn = newImpact.cashDeltaPiastres > 0 ? newImpact.cashDeltaPiastres : 0;
+    const newCashOut =
+      newImpact.cashDeltaPiastres < 0 ? Math.abs(newImpact.cashDeltaPiastres) : 0;
+
+    await upsertDailySummaryDelta({
+      shopId: shopObjId,
+      dateKey: tx.dateKey,
+      volumeDelta: amountDiff,
+      commissionDelta: commissionDiff,
+      netProfitDelta: netProfitDiff,
+      cashInDelta: newCashIn - oldCashIn,
+      cashOutDelta: newCashOut - oldCashOut,
+      expectedCashAfter,
+      session,
+    });
+
+    const previousSnapshot = {
+      amountPiastres: tx.amountPiastres,
+      cashDeltaPiastres: tx.cashDeltaPiastres,
+      commissionPiastres: tx.commissionPiastres,
+      netProfitPiastres: tx.netProfitPiastres,
+    };
+
+    tx.amountPiastres = newAmountPiastres;
+    tx.commissionPiastres = newCommissionPiastres;
+    tx.calculatedCommissionPiastres = newCommissionPiastres;
+    tx.netProfitPiastres = newImpact.netProfitPiastres;
+    tx.walletDeltaPiastres = newImpact.walletDeltaPiastres;
+    tx.cashDeltaPiastres = newImpact.cashDeltaPiastres;
+    await tx.save(sessionOpts(session));
+
+    await logAudit({
+      shopId: params.sessionUser.shopId,
+      userId: params.sessionUser.userId,
+      userName: params.sessionUser.name,
+      userRole: params.sessionUser.role,
+      action: "transaction.edit",
+      entityType: "Transaction",
+      entityId: String(tx._id),
+      details: {
+        previous: previousSnapshot,
+        updated: {
+          amountPiastres: newAmountPiastres,
+          cashDeltaPiastres: newImpact.cashDeltaPiastres,
+          commissionPiastres: newCommissionPiastres,
+          netProfitPiastres: newImpact.netProfitPiastres,
+        },
+      },
+      ipAddress: params.ipAddress,
+      session,
+    });
+
+    return { transaction: tx.toObject() };
   });
 }
